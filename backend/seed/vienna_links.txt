@@ -1,0 +1,15 @@
+# Demo clips for the collective feed („Toată lumea") of every trip going to Vienna (brief §10, §12).
+#
+# THE TEAM'S VIENNA LINKS GO HERE (they are in the team's Google Doc). Until then: public placeholder clips
+# from mobile/src/sampleClips.ts (two Budapest Christmas markets and TikTok's documentation sample).
+#
+# One TikTok link per line; short links (vm.tiktok.com/...) work too. After " | " write what the clip shows,
+# like a message in the chat: the AI reads it to find the place, the category and the price. Example:
+#   https://vm.tiktok.com/ZMxxxxxxx/ | Christkindlmarkt am Rathausplatz, punch 6€
+#
+# Load them (from backend/; running it again only adds new links):
+#   uv run python -m app.seed_feed seed/vienna_links.txt --destination Viena
+
+https://www.tiktok.com/@sabrinaescapes/video/7408647659143073057 | Târg de Crăciun (clip de test, Budapesta)
+https://www.tiktok.com/@cassandrazc/video/7048247216426945839 | Târgurile de Crăciun (clip de test, Budapesta)
+https://www.tiktok.com/@scout2015/video/6718335390845095173 | Clip de test din documentația TikTok
