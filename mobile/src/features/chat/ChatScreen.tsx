@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, Stack } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorMessage } from '../../api';
@@ -13,12 +13,12 @@ import { Button, ErrorText, Muted } from '../../ui';
 import { chatDayLabel } from '../itinerary/planText';
 import { messagesKey, readMessages, sendMessage } from './api';
 import { chatRows, localClock, mergeMessages, PAGE_SIZE, type ChatMessage, type ChatRow } from './chatText';
+import { MAX_DRAFT_LENGTH, withDraft } from './shareText';
 import { useMessages } from './useMessages';
 import { useRefetchOnFocus } from './useRefetchOnFocus';
 
-const MAX_LENGTH = 2000;
-
-export function ChatScreen({ tripId }: { tripId: number }) {
+/** `incomingDraft`: text to put in the input, e.g. a link shared from TikTok (the route's `?draft=`). */
+export function ChatScreen({ tripId, incomingDraft = '' }: { tripId: number; incomingDraft?: string }) {
   const { session } = useSession();
   const myId = session?.user.id ?? -1;
   const client = useQueryClient();
@@ -35,7 +35,17 @@ export function ChatScreen({ tripId }: { tripId: number }) {
     },
   });
 
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(incomingDraft);
+  useEffect(() => {
+    if (!incomingDraft) return;
+    setDraft(current => withDraft(current, incomingDraft));
+    // Drop the param once used, so the same link shared again later fills the input again.
+    try {
+      router.setParams({ draft: undefined });
+    } catch {
+      // not focused anymore: nothing to clean up
+    }
+  }, [incomingDraft]);
   const send = useMutation({
     mutationFn: (text: string) => sendMessage(tripId, text),
     onSuccess: message => {
@@ -97,7 +107,7 @@ export function ChatScreen({ tripId }: { tripId: number }) {
               placeholder="Scrie un mesaj…"
               placeholderTextColor="#8A9A90"
               multiline
-              maxLength={MAX_LENGTH}
+              maxLength={MAX_DRAFT_LENGTH}
               value={draft}
               onChangeText={value => {
                 setDraft(value);
