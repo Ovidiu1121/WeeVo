@@ -1,7 +1,7 @@
 # PROGRESS: group trip app (PoliHack Cluj)
 
-Last updated: 2026-12-05 (Saturday). Judging: Sunday 2026-12-06.
-Status: **steps 1 and 2 done in code (backend tested; app typechecks and bundles). Nothing has been tried on a phone yet: the team sets up the phones later. Six agents work in parallel, each in its own git worktree under `C:\Users\stefy\weevo-worktrees\` (outside OneDrive), on its own branch: A = budget + itinerary (steps 3 and 6, `feature/budget-itinerary`), B = polls with deadlines and reminders (step 4, `feature/polls`), C = chat + TikTok feed (step 5, `feature/chat-feed`), D = expenses (P1, `feature/expenses`), E = „Ce ai ratat" (P1, `feature/digest`), F = AI suggestions within the budget (P1, `feature/suggestions`). Each feature owns its own files (`backend/app/routers/<feature>.py`, `mobile/src/features/<feature>/`, its screens); shared files changed only on main. Each branch is reviewed, merged into main and tested together when its agent finishes.**
+Last updated: 2026-12-05 (Saturday evening). Judging: Sunday 2026-12-06.
+Status: **Work moved to a second laptop on 2026-12-05 evening. `main` has steps 1–2, the anonymous budget (step 3, backend + app) and the backends of the chat, the itinerary and the expenses, all tested (71 backend tests, 22 app unit tests, typecheck clean). The first six agents' feature branches (first laptop, `C:\Users\stefy\weevo-worktrees\`) are not on GitHub; what of their work isn't in `main` is being rebuilt. Five agents now work in parallel, each in its own git worktree under `C:\Users\Larisa\weevo-worktrees\` on its own branch, following `C:\Users\Larisa\weevo-worktrees\HANDBOOK.md` (shared rules, file ownership, cross-feature routes and live events): polls with deadlines and reminders (step 4, `feature/polls`); the TikTok feed (step 5, `feature/feed`); the chat and itinerary screens (steps 5–6, `feature/chat-itinerary-ui`); the expenses screens and „Ce ai ratat" (P1, `feature/expenses-digest`); AI suggestions within the budget (P1, `feature/suggestions`). Each branch is reviewed, merged into `main` and tested together when its agent finishes. Nothing has been tried on a phone yet.**
 
 - Source of truth: [Group_trip_app_prompt_final.md](Group_trip_app_prompt_final.md) (product, MVP scope, data model, API, anonymity rules). This file only tracks progress.
 - Rules from the brief: P0 → P1 → P2, strictly. Finish one feature before starting the next. Any change to the stack, data model or API goes into the brief first, then into code.
@@ -18,6 +18,11 @@ Status: **steps 1 and 2 done in code (backend tested; app typechecks and bundles
 | Vertical feed prototype: TikTok Embed Player (`player/v1`) in a WebView, one clip per page, text card on the other pages, tap = play/pause, error screen. Opened from the trip screen ("Clipuri TikTok (prototip)") | `mobile/src/PrototypeFeed.tsx`, `mobile/app/trip/[id]/feed.tsx` | Typechecks and bundles; not tried on a phone |
 | Sample clips: 2 public Budapest Christmas clips, TikTok's documentation sample, 1 missing clip (error screen). To be replaced by the team's Vienna links | `mobile/src/sampleClips.ts` | Temporary |
 | Helpers with unit tests: TikTok links, Romanian date ranges, Romanian plurals (8 tests) | `mobile/src/tiktok.ts`, `dates.ts`, `text.ts`, `mobile/tests/` | Done |
+| Step 3, anonymous budget: `PUT/GET /trips/{id}/budget`, `GET /trips/{id}/budget/status` (counts + rounded range from 3 budgets), 409 under 3 members, live `budget_status` with counts only; app card with the private input | `backend/app/routers/budget.py`, `budget_rules.py`, `mobile/src/features/budget/` | Done in code, tested; not tried on a phone |
+| Chat backend: `GET/POST /trips/{id}/messages`, live `message_created`; TikTok links handed to `feed_ingest` (feed agent) | `backend/app/routers/chat.py` | Done, tested; app screen in progress |
+| Itinerary backend: `GET/POST /trips/{id}/itinerary`, `PATCH/DELETE /itinerary/{id}`, `POST /feed/{id}/to-itinerary`, winners of closed polls through `itinerary_hooks.add_poll_winner` | `backend/app/routers/itinerary.py`, `itinerary_hooks.py` | Done, tested; app screen in progress |
+| Expenses backend: `GET/POST /trips/{id}/expenses`, `DELETE /expenses/{id}`, equal/custom split, lei and euro, balances and "who owes whom" | `backend/app/routers/expenses.py`, `balances.py`, `mobile/src/features/expenses/money.ts` | Done, tested; app screens in progress |
+| Demo TikTok links resolved (video ids, authors, embeddable or not) | `backend/seed/vienna_links.txt`, `vienna_clips.json` | Done; loaded by the feed seed |
 
 ### Still open
 
@@ -29,7 +34,14 @@ Status: **steps 1 and 2 done in code (backend tested; app typechecks and bundles
 
 Checked 2026-12-05 on 3 public clips: `https://www.tiktok.com/oembed?url=...` returns only `embed_product_id` (the video id) and a `player/v1` iframe, whatever the User-Agent. Brief §10 assumed the caption feeds the AI extraction (§11). The feed shows a text card where a thumbnail would be; the player itself shows the caption. See the open decision on the chat below.
 
-### Host laptop (checked 2026-12-05)
+### Second laptop (set up 2026-12-05 evening; where the work continues)
+
+- Everything portable and per-user (no admin rights): Node 26.14 and uv 0.13 in `%LOCALAPPDATA%\weevo-tools\`, Python 3.12 managed by uv, PostgreSQL 18.7 in `%LOCALAPPDATA%\weevo-postgres\` (local connections only, no password).
+- The tools are not on the system PATH: in every new PowerShell run `. $env:LOCALAPPDATA\weevo-tools\env.ps1` first (Git Bash: `source /c/Users/Larisa/AppData/Local/weevo-tools/env.sh`).
+- The Visual C++ runtime isn't installed system-wide, so PostgreSQL's binaries didn't start (`0xC0000135`); `msvcp140.dll`, `vcruntime140.dll` and `vcruntime140_1.dll` (14.51, from Microsoft Edge's folder) were copied next to them, in `pgsql\bin` (Microsoft's app-local deployment).
+- The repo is in `C:\Users\Larisa\Desktop\WeeVo` (not synced by OneDrive). Missing, as on the first laptop: `adb`, ngrok, the Android SDK.
+
+### First host laptop (checked 2026-12-05)
 
 - Present: Node 26.13, npm 11.20, Python 3.12.10, uv 0.11, JDK 25, git, winget. PostgreSQL 18.7, portable, in `%LOCALAPPDATA%\weevo-postgres` (outside OneDrive; local connections only, no password).
 - Missing: Android platform-tools (`adb`), ngrok, Android Studio / Android SDK.
@@ -79,10 +91,12 @@ Each step is one vertical slice (backend + app + tests), tried on a phone before
 - [x] App: name → my trips → new trip → trip screen with invite → join by code or link.
 - [ ] Try it with two phones. *(waits for the phone setup)*
 
-**Step 3. P0: anonymous budget** ← next
-- [ ] `PUT /trips/{id}/budget`, `GET /trips/{id}/budget` (own amount only), `GET /trips/{id}/budget/status` (how many set + rounded range, only when at least 3 budgets are set).
-- [ ] App: private budget input, „3/4 bugete setate", „sub 800 lei/persoană", the "anonymous to the group, not to the server" explanation.
-- [ ] Tests: no response ever carries someone else's budget; fewer than 3 budgets → no range.
+**Step 3. P0: anonymous budget** (done in code; phone check waits)
+- [x] `PUT /trips/{id}/budget`, `GET /trips/{id}/budget` (own amount only), `GET /trips/{id}/budget/status` (how many set + rounded range, only when at least 3 budgets are set).
+- [x] App: private budget input, „3/4 bugete setate", „sub 800 lei/persoană", the "anonymous to the group, not to the server" explanation.
+- [x] Tests: no response ever carries someone else's budget; fewer than 3 budgets → no range.
+
+**Steps 4–6 and the P1 features: in progress in parallel (see the status at the top).**
 
 **Step 4. P0: anonymous vote, deadlines, reminders**
 - [ ] Polls with kind, anonymous flag, deadline; anyone can add options; one vote per person, changeable until the deadline.
@@ -117,7 +131,7 @@ Each step is one vertical slice (backend + app + tests), tried on a phone before
 
 Run npm/npx from PowerShell or cmd: on the host laptop, `npx expo` started from Git Bash can't find `node`.
 
-### PostgreSQL (host laptop)
+### PostgreSQL (both laptops)
 
 Portable install in `%LOCALAPPDATA%\weevo-postgres`; start it after every reboot (PowerShell):
 
