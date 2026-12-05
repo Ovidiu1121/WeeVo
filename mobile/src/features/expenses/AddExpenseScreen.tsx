@@ -155,18 +155,18 @@ function ExpenseForm({ tripId, members, myId }: { tripId: number; members: Membe
         <>
           <Muted>Cât îi revine fiecăruia (lasă gol pentru cine nu participă):</Muted>
           {members.map(member => (
-          <Field
-            key={member.id}
-            label={name(member)}
-            accessibilityLabel={`Partea: ${name(member)}`}
-            placeholder="0"
-            inputMode="decimal"
-            value={shareTexts[member.id] ?? ''}
-            onChangeText={text => {
-              setShareTexts(current => ({ ...current, [member.id]: text }));
-              edited();
-            }}
-          />
+            <Field
+              key={member.id}
+              label={name(member)}
+              accessibilityLabel={`Partea: ${name(member)}`}
+              placeholder="0"
+              inputMode="decimal"
+              value={shareTexts[member.id] ?? ''}
+              onChangeText={text => {
+                setShareTexts(current => ({ ...current, [member.id]: text }));
+                edited();
+              }}
+            />
           ))}
         </>
       )}
