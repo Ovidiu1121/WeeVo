@@ -72,6 +72,32 @@ def test_range_appears_only_once_three_budgets_are_set(client, make_group):
     }
 
 
+def test_trip_needs_three_members_before_any_private_budget_is_saved(client, make_guest, make_trip):
+    ana, bogdan, cristi = [make_guest(name) for name in ("Ana", "Bogdan", "Cristi")]
+    trip = make_trip(ana)
+    trip_id = trip["id"]
+    url = f"/trips/{trip_id}/budget"
+    invite = {"invite_code": trip["invite_code"]}
+
+    with client.websocket_connect(f"/trips/{trip_id}/live?token={_token(ana)}") as live:
+        for count, joining in ((1, bogdan), (2, cristi)):
+            rejected = _put(client, trip_id, ana, 777)
+            assert rejected.status_code == 409
+            assert rejected.json()["detail"] == "budget_needs_three_members"
+            assert client.get(url, headers=ana).json() == {"max_amount": None, "currency": "RON"}
+            assert client.get(f"{url}/status", headers=ana).json() == {
+                "member_count": count, "set_count": 0, "you_set": False, "min_group": 3, "range": None
+            }
+            assert client.post("/trips/join", json=invite, headers=joining).status_code == 200
+            assert live.receive_json()["type"] == "member_joined"
+
+        assert _put(client, trip_id, ana, 777).status_code == 200
+        assert live.receive_json() == {"type": "budget_status", "trip_id": trip_id, "member_count": 3, "set_count": 1}
+        assert client.get(url, headers=ana).json()["max_amount"] == 777
+        assert client.get(url, headers=bogdan).json()["max_amount"] is None
+        assert client.get(f"{url}/status", headers=cristi).json()["range"] is None
+
+
 def test_budget_status_event_carries_only_counts(client, make_group):
     trip, (ana, bogdan, cristi) = make_group("Ana", "Bogdan", "Cristi")
 

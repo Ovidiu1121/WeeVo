@@ -174,7 +174,7 @@ The TikTok video reaches the app through Share. The backend enriches it with oEm
 - **The group's budget cap is never shown exactly.** Otherwise the lowest budget could be guessed. The app shows only the suggestions that fit and, at most, a rounded range (e.g. „sub 800 lei/persoană", "under 800 lei per person").
 - **People who haven't voted are shown only as a number** („2 oameni n-au votat încă", "2 people haven't voted yet"). The app sends them the reminders.
 - **Budgets and anonymous votes are private in the API:** no endpoint returns them individually, only as aggregates.
-- **Proposal (2026-12-05):** while an anonymous poll is open, the group sees only how many voted; the per-option totals appear when it closes. Otherwise the person sitting next to you sees which total moved when you tapped. For the same reason, live updates of the budget status carry only counts, never the range.
+- **Team decision (2026-12-05).** While an anonymous poll is open, the group sees only how many voted. Per-option totals appear when it closes. Live updates of the budget status carry only counts.
 
 ## 9. Data model and API (approved by the team)
 
@@ -198,13 +198,17 @@ The TikTok video reaches the app through Share. The backend enriches it with oEm
 
 Every table also has `created_at`.
 
+**Poll closure rules approved on 2026-12-05.** An open poll accepts one changeable vote per member until its deadline. By default, silence counts as abstention. The optional `agree` rule applies only to a binary poll with explicit yes and no options. In that case, silent eligible members count toward yes at closure. A poll with no votes cast or a tie for first place closes without a winner. For closed polls, eligibility is determined by membership at the deadline. The group never sees a list of non-voters.
+
+The poll creation request supplies the question, kind, anonymity flag, deadline with a time zone, silence rule and options. Each option has a label and optional price estimate and feed-item ID. A vote supplies an `option_id`. The detail, results and mutation responses include the poll settings, status, winning option ID, participation counts, whether the caller voted and the options. Each option has a nullable total and nullable list of public voter names. The list route returns these same views. Live change notifications carry the trip and poll IDs. Reminders go only to eligible members who have yet to vote.
+
 **Main endpoints (FastAPI, REST + WebSocket):**
 
 | Method | Route | What it does |
 |---|---|---|
 | POST | `/trips` | Creates a trip, returns invite_code |
 | POST | `/trips/join` | Joins a trip with invite_code |
-| PUT | `/trips/{id}/budget` | Sets your own budget (private) |
+| PUT | `/trips/{id}/budget` | Sets your own private budget once the trip has at least three members. A smaller trip receives HTTP 409 with `budget_needs_three_members`. |
 | GET | `/trips/{id}/budget/status` | How many people have set a budget + the rounded range; nothing individual |
 | POST | `/trips/{id}/polls` | Creates a poll (anonymous or not, with a deadline) |
 | POST | `/polls/{id}/vote` | Votes |

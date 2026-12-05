@@ -7,7 +7,7 @@ MIN_ANONYMOUS_GROUP budgets are set, a rounded range above the lowest one. Live 
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import AfterValidator, BaseModel, BeforeValidator, Field
 from sqlalchemy.dialects.postgresql import insert
 
@@ -69,6 +69,10 @@ class BudgetStatus(BaseModel):
 async def set_my_budget(trip_id: int, body: BudgetIn, request: Request, session: SessionDep, user: UserDep) -> BudgetOut:
     user_id = user.id
     await require_member(session, trip_id, user_id)
+    _, member_count = await budget_counts(session, trip_id)
+    if member_count < MIN_ANONYMOUS_GROUP:
+        raise HTTPException(status.HTTP_409_CONFLICT, "budget_needs_three_members")
+
     upsert = insert(Budget).values(trip_id=trip_id, user_id=user_id, max_amount=body.max_amount, currency="RON")
     await session.execute(
         upsert.on_conflict_do_update(
