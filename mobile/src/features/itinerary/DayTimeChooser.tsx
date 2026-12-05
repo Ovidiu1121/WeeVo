@@ -1,0 +1,92 @@
+import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors } from '../../theme';
+import { clockOf, dateAtClock, dayHeading } from './planText';
+
+type Props = {
+  /** The trip's days, "YYYY-MM-DD". */
+  days: string[];
+  day: string | null;
+  time: string | null;
+  onDay: (day: string | null) => void;
+  onTime: (time: string | null) => void;
+};
+
+function pickTime(current: string | null, onPick: (time: string) => void) {
+  DateTimePickerAndroid.open({
+    value: dateAtClock(current),
+    mode: 'time',
+    is24Hour: true,
+    onChange: (event, date) => {
+      if (event.type === 'set' && date) onPick(clockOf(date));
+    },
+  });
+}
+
+/** Day chips (every trip day plus „De programat") and the time, for adding or moving an item. */
+export function DayTimeChooser({ days, day, time, onDay, onTime }: Props) {
+  const choices: { value: string | null; label: string }[] = [
+    ...days.map(value => ({ value, label: dayHeading(value) })),
+    { value: null, label: 'De programat' },
+  ];
+  return (
+    <View style={local.wrap}>
+      <Text style={local.label}>Ziua</Text>
+      <View style={local.chips}>
+        {choices.map(choice => {
+          const selected = choice.value === day;
+          return (
+            <Pressable
+              key={choice.value ?? 'none'}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              onPress={() => onDay(choice.value)}
+              style={({ pressed }) => [local.chip, selected && local.chipSelected, pressed && local.pressed]}
+            >
+              <Text style={[local.chipText, selected && local.chipTextSelected]}>{choice.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={local.label}>Ora</Text>
+      <View style={local.chips}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={time ? `Ora ${time}. Schimbă ora` : 'Alege ora'}
+          onPress={() => pickTime(time, onTime)}
+          style={({ pressed }) => [local.chip, time !== null && local.chipSelected, pressed && local.pressed]}
+        >
+          <Text style={[local.chipText, time !== null && local.chipTextSelected]}>{time ?? 'Alege ora'}</Text>
+        </Pressable>
+        {time !== null && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onTime(null)}
+            style={({ pressed }) => [local.chip, pressed && local.pressed]}
+          >
+            <Text style={local.chipText}>Fără oră</Text>
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const local = StyleSheet.create({
+  wrap: { gap: 6 },
+  label: { color: colors.ink, fontSize: 14, fontWeight: '600' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    minHeight: 48,
+    paddingHorizontal: 14,
+    borderRadius: 24,
+    borderWidth: 1.5,
+    borderColor: colors.rule,
+    backgroundColor: colors.card,
+    justifyContent: 'center',
+  },
+  chipSelected: { backgroundColor: colors.accent, borderColor: colors.ink },
+  chipText: { color: colors.ink, fontSize: 15 },
+  chipTextSelected: { fontWeight: '700' },
+  pressed: { opacity: 0.8 },
+});
