@@ -159,8 +159,8 @@ The TikTok video reaches the app through Share. The backend enriches it with oEm
 |---|---|---|
 | Mobile | React Native + Expo (**decided by the team**) | WebView for the Embed Player, share intent, simple push. The share intent probably needs a development build, not Expo Go: to be checked |
 | Backend | Python 3.12, FastAPI, Pydantic | The team already works in Python; Pydantic validates the LLM outputs |
-| Database | Postgres (optionally through Supabase; **Open decision**) | Supabase also brings ready-made authentication and realtime |
-| Realtime | WebSocket in FastAPI, or Supabase Realtime | Chat and live vote updates |
+| Database and authentication | Team-managed Postgres and our own authentication (**decided by the team**) | The FastAPI backend controls access |
+| Realtime | WebSockets in FastAPI (**decided by the team**) | Chat and live vote updates |
 | Scheduler | APScheduler in the backend | Vote deadlines, reminders, automatic poll closing |
 | AI | LLM through an API, with JSON output (provider: **Open decision**) | Extraction, suggestions, summaries |
 | Geocoding | OpenStreetMap Nominatim (free) or Google Places | Coordinates for the map from the extracted place name |
@@ -175,7 +175,7 @@ The TikTok video reaches the app through Share. The backend enriches it with oEm
 - **People who haven't voted are shown only as a number** („2 oameni n-au votat încă", "2 people haven't voted yet"). The app sends them the reminders.
 - **Budgets and anonymous votes are private in the API:** no endpoint returns them individually, only as aggregates.
 
-## 9. Data model and API (Proposal)
+## 9. Data model and API (approved by the team)
 
 **Postgres tables:**
 
@@ -350,7 +350,7 @@ The extras that bring users in (anonymous budget, anonymous vote, reminders) sta
 - [ ] App name
 - [x] Mobile framework: React Native (Expo) (decided)
 - [ ] Hosting: FastAPI on a laptop + ngrok (probably)
-- [ ] Supabase (ready-made auth + Postgres + realtime) or our own Postgres
+- [x] Our own Postgres, authentication and FastAPI WebSockets; section 9 approved by the team.
 - [ ] Which LLM we use, and who pays for the API key
 - [ ] Who has which role
 - [ ] Demo destination and dates (proposal: Budapest at Christmas, 19–22 December)

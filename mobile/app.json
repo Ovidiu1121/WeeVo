@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "Group Trip (prototype)",
+    "slug": "group-trip-prototype",
+    "version": "0.1.0",
+    "platforms": ["android"],
+    "android": {
+      "package": "ro.polihack.grouptrip.prototype"
+    },
+    "plugins": [
+      ["expo-sharing", {
+        "android": {
+          "enabled": true,
+          "singleShareMimeTypes": ["text/plain"]
+        }
+      }]
+    ]
+  }
+}
