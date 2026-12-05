@@ -5,6 +5,7 @@ import {
   closesInText,
   countdownText,
   DEADLINE_PRESETS,
+  easProjectId,
   deadlineFromPreset,
   kindLabel,
   labelKey,
@@ -153,4 +154,12 @@ test('prices and result bars', () => {
   assert.equal(priceText(120.5), '120,50 lei');
   assert.equal(sharePercent(2, 3), 67);
   assert.equal(sharePercent(0, 0), 0);
+});
+
+test('the EAS project id comes from app.json extra.eas.projectId, when eas init wrote one', () => {
+  assert.equal(easProjectId({ extra: { eas: { projectId: ' 1234-abcd ' } } }), '1234-abcd');
+  assert.equal(easProjectId({ extra: { eas: {} } }), null);
+  assert.equal(easProjectId({ extra: { eas: { projectId: '' } } }), null);
+  assert.equal(easProjectId({}), null);
+  assert.equal(easProjectId(null), null);
 });

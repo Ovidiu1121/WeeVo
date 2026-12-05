@@ -4,6 +4,7 @@ import { StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ApiError } from '../src/api';
 import { IncomingShare } from '../src/features/chat/IncomingShare';
+import { useRegisterPushToken } from '../src/features/polls/pushToken';
 import { SessionProvider, useSession } from '../src/session';
 import { colors } from '../src/theme';
 import { WelcomeScreen } from '../src/WelcomeScreen';
@@ -21,6 +22,7 @@ const queryClient = new QueryClient({
 
 function Navigation() {
   const { session, loading } = useSession();
+  useRegisterPushToken(session?.token); // own build only; poll reminders as real push
   if (loading) return null;
   // No guest session yet: ask for a name first. An invite link opened meanwhile stays the current route.
   if (!session) return <WelcomeScreen />;
