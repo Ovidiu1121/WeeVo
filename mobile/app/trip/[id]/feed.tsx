@@ -1,7 +1,15 @@
-import PrototypeFeed from '../../../src/PrototypeFeed';
-import { SAMPLE_CLIPS } from '../../../src/sampleClips';
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { FeedScreen } from '../../../src/features/feed/FeedScreen';
 
-// Step 1 prototype with sample clips; the real feed (from the trip's chat) comes in step 5.
+/** The trip's TikTok feed: „Grupul" (clips sent in the chat) and „Toată lumea" (everyone going there).
+ * `?scope=collective` opens on the second tab. */
 export default function TripFeed() {
-  return <PrototypeFeed clips={SAMPLE_CLIPS} notice={null} />;
+  const params = useLocalSearchParams<{ id: string; scope?: string }>();
+  const tripId = Number(params.id);
+  return (
+    <>
+      <Stack.Screen options={{ headerShown: false, title: 'Idei de excursie' }} />
+      <FeedScreen key={tripId} tripId={tripId} initialScope={params.scope === 'collective' ? 'collective' : 'trip'} />
+    </>
+  );
 }

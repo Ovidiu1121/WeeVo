@@ -182,9 +182,11 @@ class FeedService:
         author: str | None,
         *,
         only_if_better: bool = False,
+        known: ai.Extraction | None = None,
     ) -> bool:
-        """AI extraction + geocoding. Returns whether the item changed. Never overwrites a member's confirmation."""
-        extraction = await ai.extract(
+        """AI extraction + geocoding (or `known`, an extraction already at hand). Returns whether the item changed.
+        Never overwrites a member's confirmation."""
+        extraction = known or await ai.extract(
             text=caption or "",
             author=author,
             destination=target.destination,
@@ -193,7 +195,7 @@ class FeedService:
             llm=self.llm,
         )
         if extraction.place_name is None:
-            extraction = await self._known_elsewhere(target, item_id) or extraction
+            extraction = await self.known_elsewhere(item_id) or extraction
         coordinates = await self.geocoder.geocode(
             extraction.place_name,
             city=extraction.city or target.destination,
@@ -218,7 +220,7 @@ class FeedService:
         await self.announce(target, "feed_item_updated", item_id)
         return True
 
-    async def _known_elsewhere(self, target: FeedTarget, item_id: int) -> ai.Extraction | None:
+    async def known_elsewhere(self, item_id: int) -> ai.Extraction | None:
         """The place another copy of the same video already has (another group's clip, or the seed), if any.
         Only the place travels, never the text or who shared it; a confirmation elsewhere counts as a strong guess."""
         async with self.sessionmaker() as session:

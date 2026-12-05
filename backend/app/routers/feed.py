@@ -57,7 +57,8 @@ async def add_to_feed(
 ) -> FeedItemOut:
     """A bare TikTok link to the trip's feed (the same pipeline as a link in the chat). 201 for a new clip,
     200 when the video was already in the feed. With the network on, the AI part finishes in the background
-    (then `feed_item_updated`); with it off (tests), inline."""
+    (then `feed_item_updated`); with it off (tests), inline. The app also uses it to bring a clip from the
+    collective feed into the trip before a poll or the itinerary."""
     user_id = user.id
     await require_member(session, trip_id, user_id)
     target = await _trip_target(session, trip_id)
@@ -71,10 +72,13 @@ async def add_to_feed(
     if ingested is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "tiktok_video_unavailable")
     if ingested.created:
-        if service.network_enabled:
-            background.add_task(service.enrich, target, ingested.item_id, caption, ingested.video.author)
+        # A video another group (or the seed) already placed keeps that place right away: the app may put it
+        # in a poll or the itinerary as soon as this answer arrives („Toată lumea" → our trip).
+        known = await service.known_elsewhere(ingested.item_id)
+        if known is not None or not service.network_enabled:
+            await service.enrich(target, ingested.item_id, caption, ingested.video.author, known=known)
         else:
-            await service.enrich(target, ingested.item_id, caption, ingested.video.author)
+            background.add_task(service.enrich, target, ingested.item_id, caption, ingested.video.author)
     else:
         response.status_code = status.HTTP_200_OK
     item = await session.get(FeedItem, ingested.item_id, populate_existing=True)

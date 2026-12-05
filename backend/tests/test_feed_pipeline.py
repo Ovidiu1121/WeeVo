@@ -273,3 +273,19 @@ def test_without_network_nothing_is_geocoded_but_known_places():
     geocoder = Geocoder(user_agent="Test/1", network_enabled=False, transport=httpx.MockTransport(handler))
     assert asyncio.run(geocoder.geocode("Café Sperl", city="Vienna", destination_key="vienna")) is None
     assert asyncio.run(geocoder.geocode("Am Hof", city="Vienna", destination_key="vienna")) == (48.2110, 16.3679)
+
+
+def test_a_collective_clip_brought_into_the_trip_keeps_its_place_right_away(client, internet, trip):
+    created, ana, _ = trip
+    service = client.app.state.feed_service
+    internet.llm_replies.append(CAFE)
+    client.portal.call(seed, service, [(FULL_LINK, "Café Central, 8€")], "Viena")
+    (public,) = client.get(f"/trips/{created['id']}/feed", params={"scope": "collective"}, headers=ana).json()
+
+    response = client.post(f"/trips/{created['id']}/feed", json={"url": public["url"]}, headers=ana)
+    assert response.status_code == 201, response.text
+    item = response.json()
+    assert item["trip_id"] == created["id"] and item["id"] != public["id"]
+    assert (item["place_name"], item["price_estimate"], item["confidence"]) == ("Café Central", 40.0, 0.85)
+    assert item["caption"] is None  # the other copy's text never travels
+    assert len(internet.prompts) == 1  # only the seed asked the AI

@@ -1,0 +1,550 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { FlatList, Modal, Pressable, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { endpoints, errorMessage } from '../../api';
+import { openOnTikTok, type PagerClip, ClipPager } from '../../PrototypeFeed';
+import { colors, fonts } from '../../theme';
+import { Button, ErrorText, Muted } from '../../ui';
+import {
+  addLink,
+  addToItinerary,
+  correctItem,
+  createPoll,
+  feedBudgetKey,
+  feedKey,
+  reactTo,
+  readBudgetRange,
+  readFeed,
+} from './api';
+import {
+  applyReaction,
+  arrangeFeed,
+  budgetFit,
+  categoryLabel,
+  clipsLabel,
+  confidenceLabel,
+  needsConfirmation,
+  nextReaction,
+  pollFromClip,
+  priceLabel,
+  type FeedItem,
+  type FeedScope,
+} from './feedLogic';
+
+type Busy = { id: number; action: 'poll' | 'itinerary' | 'confirm' } | null;
+type Flash = { text: string; error?: boolean } | null;
+
+const TABS: { scope: FeedScope; label: string }[] = [
+  { scope: 'trip', label: 'Grupul' },
+  { scope: 'collective', label: 'Toată lumea' },
+];
+
+function clipOf(item: FeedItem): PagerClip {
+  return {
+    key: String(item.id),
+    videoId: item.video_id,
+    url: item.url,
+    title: item.place_name ?? item.caption ?? 'Clip TikTok',
+    subtitle: item.author,
+  };
+}
+
+export function FeedScreen({ tripId, initialScope }: { tripId: number; initialScope: FeedScope }) {
+  const queryClient = useQueryClient();
+  const trip = useQuery({ queryKey: ['trip', tripId], queryFn: () => endpoints.trip(tripId) });
+  const [scope, setScope] = useState<FeedScope>(initialScope);
+  const feed = useQuery({ queryKey: feedKey(tripId, scope), queryFn: () => readFeed(tripId, scope) });
+
+  // The order of the pages stays put while the viewer swipes; new clips wait behind a banner.
+  const [order, setOrder] = useState<number[]>([]);
+  const [pending, setPending] = useState(0);
+  const [index, setIndex] = useState(0);
+  const orderRef = useRef(order);
+  const indexRef = useRef(index);
+  orderRef.current = order;
+  indexRef.current = index;
+  const latestIds = useMemo(() => feed.data?.map(item => item.id), [feed.data]);
+  useEffect(() => {
+    if (!latestIds) return;
+    const next = arrangeFeed(orderRef.current, latestIds, indexRef.current === 0);
+    setOrder(next.order);
+    setPending(next.pending);
+  }, [latestIds]);
+  const byId = useMemo(() => new Map((feed.data ?? []).map(item => [item.id, item])), [feed.data]);
+  const items = useMemo(() => order.map(id => byId.get(id)).filter((item): item is FeedItem => !!item), [order, byId]);
+
+  const [height, setHeight] = useState(0);
+  const list = useRef<FlatList<FeedItem>>(null);
+  const [busy, setBusy] = useState<Busy>(null);
+  const [flash, setFlash] = useState<Flash>(null);
+  const [priceFor, setPriceFor] = useState<FeedItem | null>(null);
+  const [correcting, setCorrecting] = useState<FeedItem | null>(null);
+
+  useEffect(() => {
+    if (!flash) return;
+    const timer = setTimeout(() => setFlash(null), 4000);
+    return () => clearTimeout(timer);
+  }, [flash]);
+
+  function switchTo(next: FeedScope) {
+    if (next === scope) return;
+    setScope(next);
+    setOrder([]);
+    setPending(0);
+    setIndex(0);
+  }
+
+  function showNew() {
+    if (!latestIds) return;
+    setOrder(arrangeFeed(order, latestIds, true).order);
+    setPending(0);
+    setIndex(0);
+    list.current?.scrollToOffset({ offset: 0, animated: true });
+  }
+
+  function goTo(position: number) {
+    if (position < 0 || position >= items.length || height <= 0) return;
+    list.current?.scrollToOffset({ offset: position * height, animated: true });
+  }
+
+  function replaceItem(updated: FeedItem) {
+    queryClient.setQueryData<FeedItem[]>(feedKey(tripId, scope), current =>
+      current?.map(item => (item.id === updated.id ? { ...item, ...updated } : item))
+    );
+  }
+
+  const react = useMutation({
+    mutationFn: ({ item, value }: { item: FeedItem; value: -1 | 0 | 1 }) => reactTo(item.id, value),
+    onMutate: ({ item, value }) => replaceItem(applyReaction(item, value)),
+    onSuccess: ({ feed_item_id, likes, dislikes, my_reaction }) => {
+      const item = byId.get(feed_item_id);
+      if (item) replaceItem({ ...item, likes, dislikes, my_reaction });
+    },
+    onError: error => {
+      setFlash({ text: errorMessage(error), error: true });
+      void feed.refetch();
+    },
+  });
+
+  /** Polls and the itinerary take the trip's own clips: a clip from „Toată lumea" is brought into the trip first. */
+  async function tripCopy(item: FeedItem): Promise<FeedItem> {
+    if (item.trip_id === tripId) return item;
+    const copy = await addLink(tripId, item.url);
+    void queryClient.invalidateQueries({ queryKey: feedKey(tripId, 'trip') });
+    return copy;
+  }
+
+  async function run(item: FeedItem, action: 'poll' | 'itinerary', work: () => Promise<void>) {
+    if (busy) return;
+    setBusy({ id: item.id, action });
+    try {
+      await work();
+    } catch (error) {
+      setFlash({ text: errorMessage(error), error: true });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function makePoll(item: FeedItem) {
+    const place = item.place_name;
+    if (!place) {
+      if (item.trip_id === tripId) setCorrecting(item);
+      else setFlash({ text: 'Nu știm ce loc e în clip, așa că nu putem face un vot din el.', error: true });
+      return;
+    }
+    void run(item, 'poll', async () => {
+      const own = await tripCopy(item);
+      const members = trip.data?.member_count ?? 0;
+      const poll = await createPoll(
+        tripId,
+        pollFromClip({ id: own.id, place_name: place, price_estimate: own.price_estimate ?? item.price_estimate }, members, new Date())
+      );
+      router.push(`/trip/${tripId}/polls/${poll.id}`);
+    });
+  }
+
+  function toItinerary(item: FeedItem) {
+    void run(item, 'itinerary', async () => {
+      const own = await tripCopy(item);
+      await addToItinerary(own.id);
+      setFlash({ text: `${own.place_name ?? 'Clipul'} e în itinerariu, la „De programat”.` });
+    });
+  }
+
+  const confirm = useMutation({
+    mutationFn: ({ item, place }: { item: FeedItem; place?: string }) =>
+      correctItem(item.id, place === undefined ? {} : { place_name: place }),
+    onMutate: ({ item }) => setBusy({ id: item.id, action: 'confirm' }),
+    onSuccess: updated => {
+      replaceItem(updated);
+      setCorrecting(null);
+      setFlash({ text: updated.place_name ? `Mulțumim! Locul: ${updated.place_name}.` : 'Mulțumim!' });
+    },
+    onError: error => setFlash({ text: errorMessage(error), error: true }),
+    onSettled: () => setBusy(null),
+  });
+
+  const destination = trip.data?.destination ?? '';
+  const visibleIndex = Math.min(index, Math.max(0, items.length - 1));
+
+  return (
+    <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={local.screen}>
+      <StatusBar barStyle="dark-content" />
+      <View style={local.header}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Înapoi la excursie"
+          style={local.back}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace(`/trip/${tripId}`))}
+        >
+          <Text style={local.backText}>←</Text>
+        </Pressable>
+        <View style={local.headerText}>
+          <Text accessibilityRole="header" style={local.heading}>Idei de excursie</Text>
+          <Text style={local.subheading} numberOfLines={1}>
+            {destination ? `${destination} · ` : ''}{items.length > 0 ? `${visibleIndex + 1} / ${items.length}` : clipsLabel(0)}
+          </Text>
+        </View>
+      </View>
+
+      <View accessibilityRole="tablist" style={local.tabs}>
+        {TABS.map(tab => {
+          const selected = tab.scope === scope;
+          return (
+            <Pressable
+              key={tab.scope}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              onPress={() => switchTo(tab.scope)}
+              style={[local.tab, selected && local.tabSelected]}
+            >
+              <Text style={[local.tabText, selected && local.tabTextSelected]}>{tab.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <View style={local.body} onLayout={event => setHeight(Math.floor(event.nativeEvent.layout.height))}>
+        {feed.isPending ? (
+          <View style={local.center}><Muted>Se încarcă clipurile…</Muted></View>
+        ) : feed.isError ? (
+          <View style={local.center}>
+            <ErrorText>{errorMessage(feed.error)}</ErrorText>
+            <Button title="Reîncearcă" variant="secondary" onPress={() => void feed.refetch()} />
+          </View>
+        ) : feed.data.length === 0 ? (
+          <EmptyFeed scope={scope} destination={destination} onSwitch={() => switchTo('collective')} />
+        ) : height > 0 && items.length > 0 ? (
+          <ClipPager
+            key={scope}
+            items={items}
+            clipOf={clipOf}
+            height={height}
+            listRef={list}
+            index={visibleIndex}
+            onIndexChange={setIndex}
+            extraData={busy}
+            renderOverlay={(item, position) => (
+              <Reactions
+                item={item}
+                onReact={value => react.mutate({ item, value: nextReaction(item.my_reaction, value) })}
+                onPrevious={position > 0 ? () => goTo(position - 1) : undefined}
+                onNext={position < items.length - 1 ? () => goTo(position + 1) : undefined}
+              />
+            )}
+            renderBelow={item => (
+              <ClipInfo
+                item={item}
+                tripId={tripId}
+                busy={busy?.id === item.id ? busy.action : null}
+                onPrice={() => setPriceFor(item)}
+                onPoll={() => makePoll(item)}
+                onItinerary={() => toItinerary(item)}
+                onConfirm={() => confirm.mutate({ item })}
+                onCorrect={() => setCorrecting(item)}
+              />
+            )}
+          />
+        ) : null}
+        {/* Banners float over the clips: the pages keep their height, so the clip in view never moves. */}
+        <View pointerEvents="box-none" style={local.banners}>
+          {pending > 0 && (
+            <Pressable accessibilityRole="button" onPress={showNew} style={local.newClips}>
+              <Text style={local.newClipsText}>↑ {pending === 1 ? 'Un clip nou' : `${clipsLabel(pending)} noi`} · vezi</Text>
+            </Pressable>
+          )}
+          {flash && (
+            <Text accessibilityLiveRegion="polite" style={[local.flash, flash.error && local.flashError]}>{flash.text}</Text>
+          )}
+        </View>
+      </View>
+
+      {priceFor && <PriceSheet item={byId.get(priceFor.id) ?? priceFor} tripId={tripId} onClose={() => setPriceFor(null)} />}
+      {correcting && (
+        <CorrectSheet
+          item={correcting}
+          saving={confirm.isPending}
+          error={confirm.isError ? errorMessage(confirm.error) : null}
+          onSave={place => confirm.mutate({ item: correcting, place })}
+          onClose={() => {
+            setCorrecting(null);
+            confirm.reset();
+          }}
+        />
+      )}
+    </SafeAreaView>
+  );
+}
+
+function EmptyFeed({ scope, destination, onSwitch }: { scope: FeedScope; destination: string; onSwitch: () => void }) {
+  if (scope === 'collective') {
+    return (
+      <View style={local.center}>
+        <Text style={local.emptyTitle}>Încă nimeni n-a trimis clipuri despre {destination || 'destinația voastră'}.</Text>
+        <Muted>Fiți primii: un link TikTok în chat ajunge aici pentru toți cei care merg acolo.</Muted>
+      </View>
+    );
+  }
+  return (
+    <View style={local.center}>
+      <Text style={local.emptyTitle}>Niciun clip de la grup încă.</Text>
+      <Muted>Trimiteți un link TikTok în chat. Apare aici pentru toți, cu locul și prețul găsite de AI.</Muted>
+      <Button title="Vezi ce au găsit alții" variant="secondary" onPress={onSwitch} />
+    </View>
+  );
+}
+
+function RoundButton({ label, accessibilityLabel, active, onPress }: {
+  label: string; accessibilityLabel: string; active?: boolean; onPress?: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ selected: !!active, disabled: !onPress }}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [local.round, active && local.roundActive, !onPress && local.roundDisabled, pressed && local.pressed]}
+    >
+      <Text style={[local.roundText, active && local.roundTextActive]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** 👍/👎 on the right edge of the clip, TikTok-style, with the group's totals (never who). */
+function Reactions({ item, onReact, onPrevious, onNext }: {
+  item: FeedItem; onReact: (value: 1 | -1) => void; onPrevious?: () => void; onNext?: () => void;
+}) {
+  return (
+    <View pointerEvents="box-none" style={local.overlay}>
+      <RoundButton label="↑" accessibilityLabel="Clipul anterior" onPress={onPrevious} />
+      <View style={local.reaction}>
+        <RoundButton label="👍" accessibilityLabel={`Îmi place, ${item.likes}`} active={item.my_reaction === 1} onPress={() => onReact(1)} />
+        <Text style={local.count}>{item.likes}</Text>
+      </View>
+      <View style={local.reaction}>
+        <RoundButton label="👎" accessibilityLabel={`Nu-mi place, ${item.dislikes}`} active={item.my_reaction === -1} onPress={() => onReact(-1)} />
+        <Text style={local.count}>{item.dislikes}</Text>
+      </View>
+      <RoundButton label="↓" accessibilityLabel="Clipul următor" onPress={onNext} />
+    </View>
+  );
+}
+
+function Pill({ title, onPress, busy, primary }: { title: string; onPress: () => void; busy?: boolean; primary?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ busy: !!busy }}
+      disabled={busy}
+      onPress={onPress}
+      style={({ pressed }) => [local.pill, primary && local.pillPrimary, (pressed || busy) && local.pressed]}
+    >
+      <Text style={[local.pillText, primary && local.pillTextPrimary]}>{busy ? 'Un moment…' : title}</Text>
+    </Pressable>
+  );
+}
+
+function ClipInfo({ item, tripId, busy, onPrice, onPoll, onItinerary, onConfirm, onCorrect }: {
+  item: FeedItem;
+  tripId: number;
+  busy: 'poll' | 'itinerary' | 'confirm' | null;
+  onPrice: () => void;
+  onPoll: () => void;
+  onItinerary: () => void;
+  onConfirm: () => void;
+  onCorrect: () => void;
+}) {
+  const own = item.trip_id === tripId;
+  const category = categoryLabel(item.category);
+  const meta = [item.author, own && item.added_by_name ? `trimis de ${item.added_by_name}` : null, own ? null : 'din feedul tuturor']
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <View style={local.info}>
+      <View style={local.titleRow}>
+        <Text style={local.place} numberOfLines={1}>{item.place_name ?? 'Loc necunoscut'}</Text>
+        {category && <Text style={local.chip}>{category}</Text>}
+      </View>
+      {meta ? <Text style={local.meta} numberOfLines={1}>{meta}</Text> : null}
+      {own && item.caption ? <Text style={local.caption} numberOfLines={1}>„{item.caption}”</Text> : null}
+      {needsConfirmation(item, tripId) && (
+        <View style={local.confirm}>
+          <Text style={local.confirmText} numberOfLines={2}>
+            {item.place_name ? `AI-ul nu e sigur. E ${item.place_name}?` : 'AI-ul n-a găsit locul din clip.'}
+          </Text>
+          {item.place_name && <Pill title="Da" primary busy={busy === 'confirm'} onPress={onConfirm} />}
+          <Pill title={item.place_name ? 'Alt loc' : 'Scrie locul'} onPress={onCorrect} />
+        </View>
+      )}
+      <View style={local.actions}>
+        <Pill title="Cât costă?" onPress={onPrice} />
+        <Pill title="Fă din asta un vot" busy={busy === 'poll'} onPress={onPoll} />
+        <Pill title="Adaugă în itinerariu" busy={busy === 'itinerary'} onPress={onItinerary} />
+      </View>
+    </View>
+  );
+}
+
+function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  return (
+    <Modal transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable accessibilityLabel="Închide" style={local.scrim} onPress={onClose} />
+      <View style={local.sheet}>
+        <Text accessibilityRole="header" style={local.sheetTitle}>{title}</Text>
+        {children}
+      </View>
+    </Modal>
+  );
+}
+
+/** „Cât costă?": the clip's price, how sure the AI is, and where it sits against the group's rounded range. */
+function PriceSheet({ item, tripId, onClose }: { item: FeedItem; tripId: number; onClose: () => void }) {
+  const budget = useQuery({ queryKey: feedBudgetKey(tripId), queryFn: () => readBudgetRange(tripId) });
+  const range = budget.data?.range ?? null;
+  const fit = budgetFit(item.price_estimate, range?.upper ?? null);
+  return (
+    <Sheet title="Cât costă?" onClose={onClose}>
+      <Muted>{item.place_name ?? 'Clip TikTok'}</Muted>
+      <Text style={local.price}>{priceLabel(item.price_estimate)}</Text>
+      <Text style={local.meta}>{confidenceLabel(item.confidence)}</Text>
+      {item.price_estimate == null && (
+        <Muted>Prețul apare când cineva îl scrie în chat lângă link (de exemplu „punch 6€”).</Muted>
+      )}
+      <View style={local.divider} />
+      <Text style={local.label}>Bugetul grupului</Text>
+      {budget.isPending ? <Muted>Se încarcă…</Muted> : budget.isError ? <ErrorText>{errorMessage(budget.error)}</ErrorText> : range ? (
+        <>
+          <Text style={local.range}>{range.label}</Text>
+          {fit && <Text style={local.fit}>{fit}</Text>}
+        </>
+      ) : (
+        <Muted>
+          Intervalul apare după ce cel puțin {budget.data?.min_group ?? 3} membri își setează bugetul
+          {budget.data ? ` (acum ${budget.data.set_count}/${budget.data.member_count})` : ''}.
+        </Muted>
+      )}
+      <Muted>Grupul vede doar un interval rotunjit, niciodată bugetul cuiva.</Muted>
+      <View style={local.sheetActions}>
+        <Button title="Deschide în TikTok" variant="secondary" onPress={() => void openOnTikTok(item.url)} />
+        <Button title="Închide" onPress={onClose} />
+      </View>
+    </Sheet>
+  );
+}
+
+function CorrectSheet({ item, saving, error, onSave, onClose }: {
+  item: FeedItem; saving: boolean; error: string | null; onSave: (place: string) => void; onClose: () => void;
+}) {
+  const [place, setPlace] = useState(item.place_name ?? '');
+  const trimmed = place.trim();
+  return (
+    <Sheet title="Ce loc e în clip?" onClose={onClose}>
+      <Muted>Scrie numele locului. Îl vede tot grupul, iar AI-ul nu-l mai schimbă.</Muted>
+      <TextInput
+        accessibilityLabel="Numele locului"
+        autoFocus
+        value={place}
+        onChangeText={setPlace}
+        placeholder="de exemplu Spittelberg"
+        placeholderTextColor="#8A9A90"
+        maxLength={160}
+        returnKeyType="done"
+        onSubmitEditing={() => trimmed && onSave(trimmed)}
+        style={local.input}
+      />
+      {error && <ErrorText>{error}</ErrorText>}
+      <View style={local.sheetActions}>
+        <Button title="Anulează" variant="secondary" onPress={onClose} />
+        <Button title="Salvează locul" busy={saving} disabled={!trimmed} onPress={() => onSave(trimmed)} />
+      </View>
+    </Sheet>
+  );
+}
+
+const local = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.paper },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingTop: 4, gap: 4 },
+  back: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  backText: { color: colors.ink, fontSize: 26 },
+  headerText: { flex: 1 },
+  heading: { color: colors.ink, fontSize: 26, fontFamily: fonts.heading, fontWeight: 'bold' },
+  subheading: { color: colors.muted, fontSize: 14, fontVariant: ['tabular-nums'] },
+  tabs: { flexDirection: 'row', marginHorizontal: 12, marginVertical: 8, backgroundColor: colors.notice, borderRadius: 26, padding: 4 },
+  tab: { flex: 1, minHeight: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  tabSelected: { backgroundColor: colors.ink },
+  tabText: { color: colors.ink, fontSize: 15, fontWeight: '700' },
+  tabTextSelected: { color: colors.paper },
+  banners: { position: 'absolute', top: 8, left: 20, right: 20, alignItems: 'center', gap: 6 },
+  flash: { alignSelf: 'stretch', padding: 12, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.accent, color: colors.ink, fontSize: 15 },
+  flashError: { backgroundColor: '#F6DCD6', color: colors.danger },
+  newClips: { backgroundColor: colors.ink, borderRadius: 22, paddingHorizontal: 18, minHeight: 48, justifyContent: 'center' },
+  newClipsText: { color: colors.accent, fontWeight: '700', fontSize: 15 },
+  body: { flex: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 28 },
+  emptyTitle: { color: colors.ink, fontSize: 20, fontWeight: '700', textAlign: 'center', fontFamily: fonts.heading },
+  overlay: { position: 'absolute', right: 8, bottom: 12, alignItems: 'center', gap: 8 },
+  reaction: { alignItems: 'center' },
+  round: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#0E1A16B3', alignItems: 'center', justifyContent: 'center' },
+  roundActive: { backgroundColor: colors.accent },
+  roundDisabled: { opacity: 0.35 },
+  roundText: { fontSize: 22, color: 'white' },
+  roundTextActive: { color: colors.ink },
+  count: { color: 'white', fontWeight: '700', fontSize: 13, fontVariant: ['tabular-nums'], textShadowColor: '#000A', textShadowRadius: 3 },
+  pressed: { opacity: 0.7 },
+  info: { paddingTop: 10, paddingHorizontal: 4, gap: 4 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  place: { flexShrink: 1, color: colors.ink, fontSize: 20, fontWeight: '700', fontFamily: fonts.heading },
+  chip: { color: colors.ink, backgroundColor: colors.accent, borderRadius: 10, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 2, fontSize: 12, fontWeight: '700' },
+  meta: { color: colors.muted, fontSize: 13 },
+  caption: { color: colors.ink, fontSize: 14, fontStyle: 'italic' },
+  confirm: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.notice, borderRadius: 14, padding: 6, paddingLeft: 10 },
+  confirmText: { flex: 1, color: colors.ink, fontSize: 14 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
+  pill: { minHeight: 48, paddingHorizontal: 14, borderRadius: 24, borderWidth: 1.5, borderColor: colors.ink, justifyContent: 'center', backgroundColor: colors.card },
+  pillPrimary: { backgroundColor: colors.ink },
+  pillText: { color: colors.ink, fontWeight: '700', fontSize: 14 },
+  pillTextPrimary: { color: colors.paper },
+  scrim: { flex: 1, backgroundColor: '#0E1A1688' },
+  sheet: { backgroundColor: colors.paper, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 32, gap: 8 },
+  sheetTitle: { color: colors.ink, fontSize: 24, fontWeight: 'bold', fontFamily: fonts.heading },
+  price: { color: colors.ink, fontSize: 30, fontWeight: '700' },
+  divider: { height: 1, backgroundColor: colors.rule, marginVertical: 6 },
+  label: { color: colors.ink, fontSize: 14, fontWeight: '700' },
+  range: { color: colors.ink, fontSize: 18 },
+  fit: { color: colors.ink, fontSize: 16, fontWeight: '700' },
+  sheetActions: { gap: 8, marginTop: 8 },
+  input: {
+    backgroundColor: colors.card,
+    borderColor: colors.rule,
+    borderWidth: 1,
+    borderRadius: 12,
+    minHeight: 52,
+    paddingHorizontal: 14,
+    color: colors.ink,
+    fontSize: 16,
+  },
+});
