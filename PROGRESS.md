@@ -1,7 +1,7 @@
 # PROGRESS: group trip app (PoliHack Cluj)
 
 Last updated: 2026-12-05 (Saturday). Judging: Sunday 2026-12-06.
-Status: **steps 1 and 2 done in code (backend tested; app typechecks and bundles). Nothing has been tried on a phone yet: the team sets up the phones later. Next: step 3, anonymous budget.**
+Status: **steps 1 and 2 done in code (backend tested; app typechecks and bundles). Nothing has been tried on a phone yet: the team sets up the phones later. Steps 3–6 run in parallel, one agent each in its own git worktree: A = budget + itinerary (steps 3 and 6), B = polls with deadlines and reminders (step 4), C = chat + TikTok feed (step 5). Each feature owns its own files (`backend/app/routers/<feature>.py`, `mobile/src/features/<feature>/`, its screens), so the merges stay small.**
 
 - Source of truth: [Group_trip_app_prompt_final.md](Group_trip_app_prompt_final.md) (product, MVP scope, data model, API, anonymity rules). This file only tracks progress.
 - Rules from the brief: P0 → P1 → P2, strictly. Finish one feature before starting the next. Any change to the stack, data model or API goes into the brief first, then into code.
@@ -51,10 +51,12 @@ Checked 2026-12-05 on 3 public clips: `https://www.tiktok.com/oembed?url=...` re
 | Non-voters: 3 automatic reminders before the deadline; whoever still hasn't voted is left out and only the votes cast count (`silence_rule` default `abstain`) | Team, 2026-12-05; brief §3, §4, §15 |
 | Demo destination: the Vienna Christmas markets. The team sends the TikTok links | Team, 2026-12-05; brief §6, §10, §12, §15 |
 | LLM: probably Gemini 4 Hydrogen (exact model ID and key still to confirm) | Team, 2026-12-05; brief §7, §15 |
+| TikToks reach the app through the trip's chat: a link sent in the chat appears in the trip's feed for everyone; the text next to it goes to the AI. A simple chat is now P0 | Team, 2026-12-05; brief §4, §5, §10, §11 |
+| Demo TikTok links: in the team's Google Doc (Drive). To load them: paste them into `backend/seed/vienna_links.txt` (one per line) | Team, 2026-12-05 |
 
 ## 3. Open decisions
 
-- **TikTok clips come from the chat** (team, 2026-12-05). How I read it, still to confirm: each trip gets a simple group chat in our app; a TikTok link sent there lands in the feed automatically, and the text next to it goes to the AI (which also covers the missing caption); sharing from TikTok to our app posts into the trip's chat. This moves a simple chat from P2 to P0, before the feed. The brief changes only after the confirmation.
+- **Anonymous polls hide per-option totals until they close** (my proposal, written into brief §8): otherwise the person next to you sees which total moved when you tapped. Same reason: live budget updates carry only counts.
 - **Build and ngrok** (evaluated 2026-12-05, recommendation waiting for OK): ngrok stays the backend's public HTTPS address (WebSockets work; the free static domain keeps the URL in the app fixed; the free plan shows a warning page only to browsers, i.e. on the invite page). ngrok doesn't build the app. Expo Go is enough for development; one EAS build (free Expo account) adds the TikTok share button, one-tap invite links and real push. For the jury demo, both phones on USB, so nothing depends on venue Wi-Fi.
 - **Reminders without our own build:** Expo Go on Android can't receive real push. Proposal: the app shows a notification itself when the reminder arrives over the live connection (works while the app is open or recently in the background); real push after P0, if time allows.
 - Demo dates: 19–22 December assumed (the original proposal).

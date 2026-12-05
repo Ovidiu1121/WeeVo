@@ -1,9 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { RefreshControl, Share, StyleSheet, Text, View } from 'react-native';
 import { endpoints, errorMessage, type TripDetail } from '../../../src/api';
 import { formatDateRange } from '../../../src/dates';
+import { BudgetCard } from '../../../src/features/budget/BudgetCard';
+import { ChatCard } from '../../../src/features/chat/ChatCard';
+import { handleFeatureEvent } from '../../../src/features/events';
+import { ItineraryCard } from '../../../src/features/itinerary/ItineraryCard';
+import { PollsCard } from '../../../src/features/polls/PollsCard';
 import { useTripLive } from '../../../src/live';
 import { useSession } from '../../../src/session';
 import { membersLabel } from '../../../src/text';
@@ -19,10 +24,12 @@ export default function TripScreen() {
 
   useTripLive(id, session?.token, event => {
     if (event.type === 'member_joined') {
-      setNotice(`${event.name} a intrat în excursie.`);
+      setNotice(`${String(event.name)} a intrat în excursie.`);
       void queryClient.invalidateQueries({ queryKey: ['trips'] });
     }
+    // Prefix match: refetches the trip and every feature query keyed ['trip', id, ...].
     void queryClient.invalidateQueries({ queryKey: ['trip', id] });
+    handleFeatureEvent(event, { tripId: id, queryClient, notify: setNotice });
   });
 
   if (trip.isPending) {
@@ -61,7 +68,11 @@ export default function TripScreen() {
           </Text>
         ))}
       </Card>
-      <Button title="Clipuri TikTok (prototip)" variant="secondary" onPress={() => router.push(`/trip/${id}/feed`)} />
+      {/* One section per feature, each owned by its own folder in src/features/. */}
+      <BudgetCard trip={data} />
+      <ChatCard trip={data} />
+      <PollsCard trip={data} />
+      <ItineraryCard trip={data} />
     </Screen>
   );
 }

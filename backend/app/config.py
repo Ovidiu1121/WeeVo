@@ -14,6 +14,21 @@ class Settings(BaseSettings):
     # URL scheme of the mobile app; the invite page opens <scheme>://join/<code>.
     app_scheme: str = "grouptrip"
 
+    # Background jobs (poll deadlines, reminders). Tests turn them off and call the jobs directly.
+    scheduler_enabled: bool = True
+    scheduler_interval_seconds: float = 5.0
+    # Outgoing HTTP calls (TikTok, geocoding, LLM). Tests turn them off.
+    network_enabled: bool = True
+    # Expo push notifications (reminders). Tests turn them off.
+    push_enabled: bool = True
+    # LLM (brief §11). Without both values the AI falls back to simple rules.
+    gemini_api_key: str | None = None
+    gemini_model: str | None = None
+    # Prices are shown in lei; euro amounts are converted with this fixed rate.
+    eur_to_ron: float = 5.0
+    # OpenStreetMap Nominatim asks every client to identify itself (generic name, no personal data).
+    nominatim_user_agent: str = "GroupTripHackathon/0.1"
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -99,6 +99,11 @@ const MESSAGES: Record<string, string> = {
   invalid_input: 'Verifică datele introduse.',
 };
 
+/** Each feature registers the Romanian messages for its own error codes. */
+export function registerErrorMessages(messages: Record<string, string>) {
+  Object.assign(MESSAGES, messages);
+}
+
 /** Romanian message for any error thrown by `api`. */
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError && MESSAGES[error.code]) return MESSAGES[error.code];

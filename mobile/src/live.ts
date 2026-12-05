@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { liveUrl } from './api';
 
-export type LiveEvent =
-  | { type: 'connected' } // sent locally on every (re)connect: refetch what may have been missed
-  | { type: 'member_joined'; trip_id: number; member_count: number; name: string };
+/** An event from /trips/{id}/live. Each feature reads the types it knows.
+ * `connected` is local, sent on every (re)connect: refetch what may have been missed. */
+export type LiveEvent = { type: string; [key: string]: unknown };
 
 /** Keeps a WebSocket open to /trips/{id}/live while the screen is mounted; reconnects with backoff. */
 export function useTripLive(tripId: number, token: string | undefined, onEvent: (event: LiveEvent) => void) {

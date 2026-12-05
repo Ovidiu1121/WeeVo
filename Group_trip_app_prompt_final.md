@@ -92,7 +92,7 @@ Modules 1–6 are the base that every competitor has. Modules 7–12 are our ext
 | # | Module | What it does | Type | MVP |
 |---|---|---|---|---|
 | 1 | Trips and invitations | Create a trip (destination, period), invite by link or code; friends join with one tap | Base | Yes |
-| 2 | Group chat | A chat per trip with messages, photos and links; the AI reads it to extract decisions | Base | Simple |
+| 2 | Group chat | A chat per trip with messages and links; TikTok links sent in the chat appear in the trip's feed for everyone (team decision 2026-12-05); the AI reads the chat to extract decisions (P2) | Base | Simple (text + links) |
 | 3 | Polls | Votes on destination, dates, stay and activities; anyone can add options | Base | Yes |
 | 4 | Itinerary | Day-by-day plan with times, places, notes and a map; filled from winning votes | Base | Yes |
 | 5 | Expenses | Who paid what, equal or custom split, who owes whom, settlement in lei, Revolut payment link | Base | Simple |
@@ -120,9 +120,9 @@ For the hackathon we build a complete app at a basic level, but we only truly po
 
 | Priority | What's included | Level of finish |
 |---|---|---|
-| P0 – mandatory | Trip + invitation, anonymous budget, anonymous vote, deadlines + reminders, TikTok feed with voting, itinerary from votes | Works end to end, looks good in the demo |
+| P0 – mandatory | Trip + invitation, anonymous budget, anonymous vote, deadlines + reminders, a simple group chat (the source of the TikTok feed), TikTok feed with voting, itinerary from votes | Works end to end, looks good in the demo |
 | P1 – important | „Ce ai ratat" summary, AI suggestions within the budget, expenses with "who owes whom" | Works, simple UI |
-| P2 – if time is left | Group chat with AI decision extraction, fuel per kilometre, Revolut link | Simple or a mock-up |
+| P2 – if time is left | AI decision extraction from the group chat, fuel per kilometre, Revolut link | Simple or a mock-up |
 | After the hackathon | WhatsApp import, availability calendar, YouTube Shorts, documents, other event types, iOS Share Extension | Only in the pitch, as the roadmap |
 
 ## 6. Team roles (Proposal, to be confirmed by the team)
@@ -174,6 +174,7 @@ The TikTok video reaches the app through Share. The backend enriches it with oEm
 - **The group's budget cap is never shown exactly.** Otherwise the lowest budget could be guessed. The app shows only the suggestions that fit and, at most, a rounded range (e.g. „sub 800 lei/persoană", "under 800 lei per person").
 - **People who haven't voted are shown only as a number** („2 oameni n-au votat încă", "2 people haven't voted yet"). The app sends them the reminders.
 - **Budgets and anonymous votes are private in the API:** no endpoint returns them individually, only as aggregates.
+- **Proposal (2026-12-05):** while an anonymous poll is open, the group sees only how many voted; the per-option totals appear when it closes. Otherwise the person sitting next to you sees which total moved when you tapped. For the same reason, live updates of the budget status carry only counts, never the range.
 
 ## 9. Data model and API (approved by the team)
 
@@ -235,6 +236,7 @@ Every table also has `created_at`.
 | PATCH/DELETE | `/itinerary/{id}` | Edits, moves or deletes an itinerary item |
 | POST | `/trips/{id}/seen` | Updates your `last_seen_at` (feeds „Ce ai ratat") |
 | GET | `/j/{code}` | Invite web page that opens the app |
+| GET/POST | `/trips/{id}/messages` | Chat history; sends a message (TikTok links in it go to the feed) |
 
 ## 10. TikTok integration: what is and isn't possible
 
@@ -249,10 +251,10 @@ Videos can play inside our app, in a vertical feed like TikTok's, but only video
 
 **Technical flow:**
 
-1. The user taps Share in TikTok and picks our app. The link arrives in the app.
-2. The app sends the link to `POST /trips/{id}/feed`.
-3. The backend calls `https://www.tiktok.com/oembed?url=<link>` and saves video_id, caption, author and thumbnail.
-4. The AI reads the caption and extracts the place, the category and the estimated price, then the place is geocoded.
+1. A member sends a TikTok link in the trip's chat: pasted, or shared from TikTok into our app, which puts it in the chat (team decision 2026-12-05).
+2. The backend finds the link in the message (`POST /trips/{id}/messages`; `POST /trips/{id}/feed` does the same for a bare link) and creates the feed item, so the clip appears in the feed for everyone.
+3. The backend resolves short links and checks the video with `https://www.tiktok.com/oembed?url=<link>` (since 2026 it returns only the video ID).
+4. The AI reads the text of the message that shared the link (no caption is available) and extracts the place, the category and the estimated price, then the place is geocoded.
 5. The feed loads each video in the Embed Player, inside a WebView, one per screen, with vertical swipe.
 6. Our buttons sit on top of the player: anonymous 👍/👎, „Adaugă în itinerariu", „Cât costă?", „Fă din asta un vot".
 
@@ -272,7 +274,7 @@ Videos can play inside our app, in a vertical feed like TikTok's, but only video
 
 | Pipeline | Input | Output | Who enforces the rule |
 |---|---|---|---|
-| TikTok extraction | caption + author + trip destination | place_name, category, price_estimate_ron, confidence | LLM, then geocoding |
+| TikTok extraction | text of the chat message that shared the link + author + trip destination | place_name, category, price_estimate_ron, confidence | LLM, then geocoding |
 | Chat extraction | new messages since the last run | decisions, expenses, tasks, open_questions | LLM proposes; a member confirms before it enters the plan |
 | Suggestions within budget | destination, dates, preferences from feed reactions | list of options with estimated prices | LLM generates; code removes everything above the group's cap |
 | „Ce ai ratat" | all changes since the user's last_seen_at | 3–5 personal lines | LLM writes; the data comes from the database |

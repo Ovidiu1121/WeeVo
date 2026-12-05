@@ -25,7 +25,15 @@ def database_url() -> str:
 @pytest.fixture
 def client(database_url: str) -> Iterator[TestClient]:
     asyncio.run(truncate_all(database_url))
-    settings = Settings(database_url=database_url, public_base_url="https://trip.example")
+    settings = Settings(
+        database_url=database_url,
+        public_base_url="https://trip.example",
+        scheduler_enabled=False,  # tests call the jobs directly
+        network_enabled=False,  # no TikTok, geocoding or LLM calls from tests
+        push_enabled=False,
+        gemini_api_key=None,
+        gemini_model=None,
+    )
     with TestClient(create_app(settings)) as test_client:
         yield test_client
 
