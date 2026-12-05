@@ -1,6 +1,55 @@
-import type { TripDetail } from '../../api';
+import { useQuery } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import { StyleSheet, Text, View } from 'react-native';
+import { errorMessage, type TripDetail } from '../../api';
+import { colors } from '../../theme';
+import { Button, Card, ErrorText, Muted } from '../../ui';
+import { feedKey, readFeed } from './api';
+import { clipsLabel } from './feedLogic';
 
-/** The TikTok feed's section of the trip screen (step 5): opens the vertical feed. */
-export function FeedCard(_props: { trip: TripDetail }) {
-  return null;
+/** The TikTok feed's section of the trip screen: how many clips the group sent, the favourites, and the way in. */
+export function FeedCard({ trip }: { trip: TripDetail }) {
+  const feed = useQuery({ queryKey: feedKey(trip.id, 'trip'), queryFn: () => readFeed(trip.id, 'trip') });
+  const items = feed.data ?? [];
+  const favourites = items
+    .filter(item => item.place_name && item.likes > 0)
+    .sort((a, b) => b.likes - b.dislikes - (a.likes - a.dislikes))
+    .slice(0, 3);
+
+  return (
+    <Card>
+      <Text accessibilityRole="header" style={local.title}>Idei din TikTok</Text>
+      {feed.isPending && <Muted>Se încarcă…</Muted>}
+      {feed.isError && <ErrorText>{errorMessage(feed.error)}</ErrorText>}
+      {feed.data && (
+        items.length === 0 ? (
+          <Muted>Trimiteți un link TikTok în chat: clipul apare aici pentru toți, cu locul și prețul găsite de AI.</Muted>
+        ) : (
+          <>
+            <Text style={local.count}>{clipsLabel(items.length)} de la grup</Text>
+            {favourites.length > 0 && (
+              <View style={local.list}>
+                {favourites.map(item => (
+                  <Text key={item.id} style={local.favourite} numberOfLines={1}>
+                    👍 {item.likes} · {item.place_name}
+                  </Text>
+                ))}
+              </View>
+            )}
+          </>
+        )
+      )}
+      <Button
+        title={items.length > 0 ? 'Deschide feedul' : 'Vezi clipurile despre ' + trip.destination}
+        onPress={() => router.push(items.length > 0 ? `/trip/${trip.id}/feed` : `/trip/${trip.id}/feed?scope=collective`)}
+      />
+    </Card>
+  );
 }
+
+const local = StyleSheet.create({
+  title: { color: colors.ink, fontSize: 17, fontWeight: '700' },
+  count: { color: colors.ink, fontSize: 22, fontWeight: '700' },
+  list: { gap: 2 },
+  favourite: { color: colors.ink, fontSize: 15 },
+});
