@@ -11,3 +11,4 @@ mobile/ios/
 .venv/
 __pycache__/
 .pytest_cache/
+backend/.demo_sessions.json
