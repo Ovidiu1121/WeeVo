@@ -35,7 +35,7 @@ export function setUpPollNotifications() {
 }
 
 /** Asks for permission once per app run (Android 13+ needs a channel before it can ask). */
-function hasPermission(): Promise<boolean> {
+export function hasNotificationPermission(): Promise<boolean> {
   permission ??= (async () => {
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
@@ -53,7 +53,7 @@ function hasPermission(): Promise<boolean> {
 
 export async function showPollReminder(reminder: { tripId: number; pollId: number; title: string; body: string }) {
   setUpPollNotifications();
-  if (!(await hasPermission())) return;
+  if (!(await hasNotificationPermission())) return;
   try {
     await Notifications.scheduleNotificationAsync({
       content: { title: reminder.title, body: reminder.body, data: { tripId: reminder.tripId, pollId: reminder.pollId } },

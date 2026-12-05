@@ -195,3 +195,11 @@ export function remindersText(sent: number): string {
   if (sent <= 0) return 'Cine n-a votat primește 3 remindere de la aplicație.';
   return `${sent} din 3 remindere trimise celor care n-au votat.`;
 }
+
+/** The EAS project id from app.json (`expo.extra.eas.projectId`, written by `eas init`), or null.
+ * Without it there is no Expo push token: reminders then arrive only over the live connection. */
+export function easProjectId(expoConfig: unknown): string | null {
+  const extra = (expoConfig as { extra?: { eas?: { projectId?: unknown } } } | null | undefined)?.extra;
+  const id = extra?.eas?.projectId;
+  return typeof id === 'string' && id.trim() !== '' ? id.trim() : null;
+}

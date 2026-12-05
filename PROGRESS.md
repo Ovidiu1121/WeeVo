@@ -178,6 +178,28 @@ Then press `a` in the Metro terminal, or open `exp://127.0.0.1:8081` in Expo Go.
 
 Remote phones (not tried yet): `ngrok http --url=<your static domain> 8000`; set `PUBLIC_BASE_URL` in `backend/.env` and `EXPO_PUBLIC_API_URL` in `mobile/.env` to `https://<your static domain>`; Expo Go on a remote phone also needs Metro through a tunnel (`npx expo start --tunnel`).
 
+### Our own Android build (EAS, free Expo account)
+
+Everything is prepared in `mobile/` (`expo-dev-client`, `eas.json`, the `expo-notifications` plugin, push-token registration). From PowerShell in `mobile/`:
+
+```
+npx eas-cli login                                        # the team's free Expo account
+npx eas-cli init                                         # once: creates the EAS project, writes expo.extra.eas.projectId into app.json; commit that
+npx eas-cli build -p android --profile development       # dev client APK, ~15 min in the free queue
+```
+
+Install the APK: open the link/QR code `eas build` prints on the phone (allow "install unknown apps"), or download the `.apk` and `adb install <file>.apk`. Then run Metro for the dev client (not Expo Go):
+
+```
+npm start              # the dev client on the phone connects to Metro (adb reverse tcp:8081 tcp:8081 over USB)
+```
+
+The development build reads `mobile/.env` through Metro, like Expo Go. A stand-alone APK that needs no Metro: `npx eas-cli env:create --environment preview --name EXPO_PUBLIC_API_URL --value https://<your ngrok domain> --visibility plaintext`, then `npx eas-cli build -p android --profile preview` (`.env` files are gitignored, so EAS never sees them).
+
+What the own build adds over Expo Go: the TikTok share target, one-tap `grouptrip://` invite links, and real push for poll reminders. In Expo Go none of the push code runs; reminders still arrive over the live connection.
+
+**Optional, only for real push (reminders while the app is closed):** Android push goes through FCM. Create a Firebase project, add an Android app with package `ro.polihack.grouptrip.prototype`, download its `google-services.json` into `mobile/`, set `"googleServicesFile": "./google-services.json"` under `expo.android` in `app.json`, then upload an FCM V1 service-account key (Firebase → Project settings → Service accounts → Generate new private key) with `npx eas-cli credentials` (Android → development/preview → Google Service Account → FCM V1), and rebuild. Without it, `getExpoPushTokenAsync` fails quietly and nothing else changes. Commit `google-services.json` (EAS builds from git; it holds no secret), but never the service-account key.
+
 ### One-time setup (the team does it later)
 
 - Phones: Developer options → USB debugging on; Expo Go from Google Play.
