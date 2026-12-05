@@ -1,0 +1,103 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { RefreshControl, Share, StyleSheet, Text, View } from 'react-native';
+import { endpoints, errorMessage, type TripDetail } from '../../../src/api';
+import { formatDateRange } from '../../../src/dates';
+import { useTripLive } from '../../../src/live';
+import { useSession } from '../../../src/session';
+import { membersLabel } from '../../../src/text';
+import { colors } from '../../../src/theme';
+import { Button, Card, ErrorText, Heading, Muted, Notice, Screen } from '../../../src/ui';
+
+export default function TripScreen() {
+  const id = Number(useLocalSearchParams<{ id: string }>().id);
+  const { session } = useSession();
+  const queryClient = useQueryClient();
+  const trip = useQuery({ queryKey: ['trip', id], queryFn: () => endpoints.trip(id) });
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useTripLive(id, session?.token, event => {
+    if (event.type === 'member_joined') {
+      setNotice(`${event.name} a intrat în excursie.`);
+      void queryClient.invalidateQueries({ queryKey: ['trips'] });
+    }
+    void queryClient.invalidateQueries({ queryKey: ['trip', id] });
+  });
+
+  if (trip.isPending) {
+    return (
+      <Screen>
+        <Muted>Se încarcă…</Muted>
+      </Screen>
+    );
+  }
+  if (trip.error) {
+    return (
+      <Screen>
+        <ErrorText>{errorMessage(trip.error)}</ErrorText>
+      </Screen>
+    );
+  }
+
+  const data = trip.data;
+  return (
+    <Screen refreshControl={<RefreshControl refreshing={trip.isRefetching} onRefresh={() => void trip.refetch()} />}>
+      <View style={local.header}>
+        <Heading>{data.name}</Heading>
+        <Muted>
+          {data.destination} · {formatDateRange(data.start_date, data.end_date)}
+        </Muted>
+      </View>
+      {notice && <Notice>{notice}</Notice>}
+      <InviteCard trip={data} />
+      <Card>
+        <Text style={local.cardTitle}>{membersLabel(data.member_count)}</Text>
+        {data.members.map(member => (
+          <Text key={member.id} style={local.member}>
+            {member.name}
+            {member.role === 'owner' ? ' · organizator' : ''}
+            {member.id === session?.user.id ? ' (tu)' : ''}
+          </Text>
+        ))}
+      </Card>
+      <Button title="Clipuri TikTok (prototip)" variant="secondary" onPress={() => router.push(`/trip/${id}/feed`)} />
+    </Screen>
+  );
+}
+
+function InviteCard({ trip }: { trip: TripDetail }) {
+  const share = () =>
+    Share.share({
+      message: `Hai cu noi în excursia „${trip.name}”! Intră cu linkul ${trip.invite_url} sau cu codul ${trip.invite_code}.`,
+    });
+
+  return (
+    <Card>
+      <Text style={local.cardTitle}>Invită-ți prietenii</Text>
+      <Muted>Le trimiți linkul și intră cu un tap. Sau le dai codul:</Muted>
+      <Text selectable accessibilityLabel={`Cod ${trip.invite_code.split('').join(' ')}`} style={local.code}>
+        {trip.invite_code}
+      </Text>
+      <Button title="Trimite invitația" onPress={() => void share()} />
+    </Card>
+  );
+}
+
+const local = StyleSheet.create({
+  header: { gap: 4 },
+  cardTitle: { color: colors.ink, fontSize: 17, fontWeight: '700' },
+  member: { color: colors.ink, fontSize: 16 },
+  code: {
+    color: colors.ink,
+    backgroundColor: colors.accent,
+    borderRadius: 12,
+    overflow: 'hidden',
+    fontSize: 30,
+    fontWeight: '700',
+    letterSpacing: 6,
+    textAlign: 'center',
+    paddingVertical: 10,
+    marginVertical: 4,
+  },
+});

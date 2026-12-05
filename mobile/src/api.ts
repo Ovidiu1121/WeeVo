@@ -1,0 +1,106 @@
+// The app talks only to our FastAPI backend (brief §7).
+
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000').replace(/\/+$/, '');
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(status: number, code: string) {
+    super(code);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+let authToken: string | null = null;
+let onUnauthorized: (() => void) | null = null;
+
+export function setAuthToken(token: string | null) {
+  authToken = token;
+}
+
+/** Called when the server no longer knows our token (e.g. the database was reset). */
+export function setUnauthorizedHandler(handler: (() => void) | null) {
+  onUnauthorized = handler;
+}
+
+export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    // Free ngrok domains show a warning page to browsers; this header skips it for API calls.
+    'ngrok-skip-browser-warning': '1',
+  };
+  if (init.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (authToken) headers.Authorization = `Bearer ${authToken}`;
+
+  let response: Response;
+  try {
+    response = await fetch(API_URL + path, {
+      method: init.method ?? 'GET',
+      headers,
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    });
+  } catch {
+    throw new ApiError(0, 'network_error');
+  }
+
+  if (!response.ok) {
+    if (response.status === 401 && authToken) onUnauthorized?.();
+    let code = response.status === 422 ? 'invalid_input' : `http_${response.status}`;
+    try {
+      const data: unknown = await response.json();
+      const detail = (data as { detail?: unknown }).detail;
+      if (typeof detail === 'string') code = detail;
+    } catch {
+      // Not JSON: keep the status-based code.
+    }
+    throw new ApiError(response.status, code);
+  }
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
+}
+
+export type User = { id: number; name: string };
+export type Role = 'owner' | 'member';
+export type Member = { id: number; name: string; role: Role };
+export type TripSummary = {
+  id: number;
+  name: string;
+  destination: string;
+  start_date: string;
+  end_date: string;
+  currency: string;
+  member_count: number;
+  role: Role;
+};
+export type TripDetail = TripSummary & { invite_code: string; invite_url: string; members: Member[] };
+export type NewTrip = { name: string; destination: string; start_date: string; end_date: string };
+
+export const endpoints = {
+  createGuest: (name: string) =>
+    api<{ token: string; user: User }>('/auth/guest', { method: 'POST', body: { name } }),
+  myTrips: () => api<TripSummary[]>('/trips'),
+  trip: (id: number) => api<TripDetail>(`/trips/${id}`),
+  createTrip: (body: NewTrip) => api<TripDetail>('/trips', { method: 'POST', body }),
+  joinTrip: (inviteCode: string) =>
+    api<TripDetail>('/trips/join', { method: 'POST', body: { invite_code: inviteCode } }),
+};
+
+export function liveUrl(tripId: number, token: string): string {
+  return `${API_URL.replace(/^http/, 'ws')}/trips/${tripId}/live?token=${encodeURIComponent(token)}`;
+}
+
+const MESSAGES: Record<string, string> = {
+  network_error: 'Nu ajung la server. Verifică internetul sau dacă backend-ul rulează.',
+  invite_code_not_found: 'Codul nu există. Verifică literele și cifrele.',
+  trip_not_found: 'Excursia nu există sau nu faci parte din ea.',
+  invalid_token: 'Sesiunea a expirat. Intră din nou.',
+  invalid_input: 'Verifică datele introduse.',
+};
+
+/** Romanian message for any error thrown by `api`. */
+export function errorMessage(error: unknown): string {
+  if (error instanceof ApiError && MESSAGES[error.code]) return MESSAGES[error.code];
+  return 'Ceva n-a mers. Încearcă din nou.';
+}

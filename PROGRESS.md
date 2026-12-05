@@ -1,7 +1,7 @@
 # PROGRESS: group trip app (PoliHack Cluj)
 
 Last updated: 2026-12-05 (Saturday). Judging: Sunday 2026-12-06.
-Status: **step 1 code done: the app starts in Expo Go with the feed prototype. Its phone check waits until the phones are set up (the team does that later). Step 2 waits for the team's OK, including the brief §9 additions.**
+Status: **steps 1 and 2 done in code (backend tested; app typechecks and bundles). Nothing has been tried on a phone yet: the team sets up the phones later. Next: step 3, anonymous budget.**
 
 - Source of truth: [Group_trip_app_prompt_final.md](Group_trip_app_prompt_final.md) (product, MVP scope, data model, API, anonymity rules). This file only tracks progress.
 - Rules from the brief: P0 → P1 → P2, strictly. Finish one feature before starting the next. Any change to the stack, data model or API goes into the brief first, then into code.
@@ -11,123 +11,132 @@ Status: **step 1 code done: the app starts in Expo Go with the feed prototype. I
 
 | What | Where | State |
 |---|---|---|
-| Team brief. Own Postgres, own authentication and FastAPI WebSockets decided; data model and API (§9) approved | `Group_trip_app_prompt_final.md` | Done |
-| Expo SDK 58 app: React Native 0.88.1, React 19.3, TypeScript 6 (strict), Android only. Step 1 added the missing packages (`react-native-webview`, `react-native-safe-area-context`, `expo-sharing`, at SDK 58 versions) and the `App.tsx` entry; `npm start` opens it in Expo Go | `mobile/` | Done (step 1) |
-| Android share intent: `expo-sharing` config plugin that accepts `text/plain` shares (the TikTok link). In SDK 58 the shared link is read with `useIncomingShare()` (experimental API). The generated manifest has the `SEND` / `text/plain` filter (checked with `npx expo config --type introspect`). Needs a development build; Expo Go can't receive shares | `mobile/app.json` | Config verified, not tried on a phone |
-| Vertical feed prototype: one clip per page (`FlatList` paging). The TikTok Embed Player (`https://www.tiktok.com/player/v1/{id}`, muted autoplay, no controls, caption shown) runs in a WebView only on the visible page; the other pages show a text card. The WebView gets no touches, so vertical swipes stay with the list. Tap = play/pause through `postMessage`. Error fallback: retry button, 15 s load timeout. ↑/↓ buttons, "TikTok ↗" link, Romanian UI. Step 1 fixed the empty-list crash and the RN 0.88 type errors | `mobile/src/PrototypeFeed.tsx` | Typechecks and bundles for Android; not tried on a phone |
-| Sample clips: 2 public Budapest Christmas market clips, TikTok's documentation sample, and 1 clip that doesn't exist (to see the error screen) | `mobile/src/sampleClips.ts` | Done (step 1) |
-| TikTok link helpers: find the link in shared text, read the video id and the @author from a URL; 4 unit tests | `mobile/src/tiktok.ts`, `mobile/tests/tiktok.test.mjs` | Done (step 1) |
+| Team brief, updated 2026-12-05 with the team's decisions (section 2) and the §9 additions | `Group_trip_app_prompt_final.md` | Done |
+| Backend: FastAPI + SQLAlchemy 2 (asyncpg) on Postgres 18. All §9 tables. Guest sessions (`POST /auth/guest`, `GET/PATCH /me`, `PUT /me/push-token`; tokens stored only as SHA-256). Trips: `POST /trips`, `POST /trips/join`, `GET /trips`, `GET /trips/{id}` (non-members get 404). Invite page `GET /j/{code}` that opens `grouptrip://join/<code>`. `WS /trips/{id}/live` with a `member_joined` event | `backend/` | Done (step 2). 13 pytest tests pass; smoke-tested on a running server |
+| App: expo-router screens. Name screen (guest session, token in `expo-secure-store`) → my trips → new trip (name, destination, dates) → trip screen (invite code + share button, members, live "X joined") → join by code, or straight from an invite link | `mobile/app/`, `mobile/src/` | Done (step 2). Typechecks and bundles for Android; the API client was run against the live backend. Not tried on a phone |
+| Android share intent (`expo-sharing`, `text/plain`). The generated manifest has the `SEND` filter. Needs our own build; Expo Go can't receive shares | `mobile/app.json` | Config verified, not tried on a phone |
+| Vertical feed prototype: TikTok Embed Player (`player/v1`) in a WebView, one clip per page, text card on the other pages, tap = play/pause, error screen. Opened from the trip screen ("Clipuri TikTok (prototip)") | `mobile/src/PrototypeFeed.tsx`, `mobile/app/trip/[id]/feed.tsx` | Typechecks and bundles; not tried on a phone |
+| Sample clips: 2 public Budapest Christmas clips, TikTok's documentation sample, 1 missing clip (error screen). To be replaced by the team's Vienna links | `mobile/src/sampleClips.ts` | Temporary |
+| Helpers with unit tests: TikTok links, Romanian date ranges, Romanian plurals (8 tests) | `mobile/src/tiktok.ts`, `dates.ts`, `text.ts`, `mobile/tests/` | Done |
 
 ### Still open
 
-- The brief's first test (WebView swipe on a real phone, §10 and §14) waits for the phone setup.
-- No backend yet.
-- `npm audit` reports 3 moderate issues in dependencies. Left alone: `npm audit fix --force` would break the SDK 58 versions.
+- Phone checks for steps 1 and 2 (swipe through the feed, the screens, joining from a second phone) wait for the phone setup. The WebView swipe is the brief's biggest risk (§10, §14): worth 5 minutes as soon as a phone is connected.
+- In Expo Go the invite link can't open the app (our `grouptrip://` scheme only exists in our own build). In Expo Go, join with the code.
+- `npm audit` reports 3 moderate issues in mobile dependencies. Left alone: `npm audit fix --force` would break the SDK 58 versions.
 
 ### Found in step 1: TikTok oEmbed no longer returns caption, author or thumbnail
 
-Checked 2026-12-05 on 3 public clips: `https://www.tiktok.com/oembed?url=...` returns only `embed_product_id` (the video id) and a `player/v1` iframe, whatever the User-Agent. Brief §10 assumes oEmbed gives the caption, author and thumbnail, and the AI extraction (§11) reads the caption. Needs a team decision before step 5 (see open decisions). Until then the feed shows a text card where a thumbnail would be; the player itself shows the caption.
+Checked 2026-12-05 on 3 public clips: `https://www.tiktok.com/oembed?url=...` returns only `embed_product_id` (the video id) and a `player/v1` iframe, whatever the User-Agent. Brief §10 assumed the caption feeds the AI extraction (§11). The feed shows a text card where a thumbnail would be; the player itself shows the caption. See the open decision on the chat below.
 
 ### Host laptop (checked 2026-12-05)
 
-- Present: Node 26.13, npm 11.20, Python 3.12.10, uv 0.11, JDK 25, git, winget. 757 GB free disk, 15 GB RAM.
-- Missing: PostgreSQL, Android platform-tools (`adb`), ngrok, Android Studio / Android SDK.
-- `JAVA_HOME` points at the JDK installer (`.msi`), not at a JDK folder. Local Android builds would fail.
-- The repo sits in a OneDrive-synced Desktop folder, and Windows long paths are off. OneDrive would sync tens of thousands of `node_modules` files, and local Android builds there can fail (locked files, paths over 260 characters).
+- Present: Node 26.13, npm 11.20, Python 3.12.10, uv 0.11, JDK 25, git, winget. PostgreSQL 18.7, portable, in `%LOCALAPPDATA%\weevo-postgres` (outside OneDrive; local connections only, no password).
+- Missing: Android platform-tools (`adb`), ngrok, Android Studio / Android SDK.
+- `JAVA_HOME` points at the JDK installer (`.msi`), not at a JDK folder. Only matters for local Android builds.
+- The repo sits in a OneDrive-synced Desktop folder, so OneDrive also syncs `node_modules` and `.venv`.
 
 ## 2. Decisions
 
 | Decision | Source |
 |---|---|
-| Mobile: React Native + Expo | Brief §7, §15 (decided) |
-| Backend: Python 3.12, FastAPI, Pydantic; own Postgres; own authentication; realtime over FastAPI WebSockets; no Supabase | Brief §7, §15 (decided) |
-| Data model and main API of §9 | Brief §9 (approved) |
+| Mobile: React Native + Expo | Brief §7, §15 |
+| Backend: Python 3.12, FastAPI, Pydantic; own Postgres; own authentication; realtime over FastAPI WebSockets; no Supabase | Brief §7, §15 |
+| Data model and API of §9, with the 2026-12-05 additions (token_hash, created_at everywhere, poll columns, feed_items.confidence, supporting endpoints) | Brief §9 |
 | Anonymity rules (§8) are enforced only in the backend. Individual budgets and anonymous voters never go into an LLM prompt | Brief §7, §8, §11 |
-| Scheduler: APScheduler. Geocoding: OpenStreetMap Nominatim (free, no key). Push: Expo Notifications (FCM on Android) | Brief §7 (proposed stack, followed as written) |
-| Hosting: FastAPI runs on a team laptop and is exposed to the phones through ngrok | Team, 2026-12-05 (to be written into brief §7 and §15 in step 2) |
-| "Join in one tap" = guest sessions: a display name plus a random access token kept in the phone's secure storage. No email, no password | Team, 2026-12-05 (brief §9 additions in step 2) |
+| Scheduler: APScheduler. Geocoding: OpenStreetMap Nominatim. Push: Expo Notifications (FCM on Android) | Brief §7 (proposed stack, followed as written) |
+| Hosting: FastAPI on a team laptop, exposed to the phones through ngrok | Team, 2026-12-05; brief §7, §15 |
+| Authentication: guest sessions, a display name plus a random token in the phone's secure storage | Team, 2026-12-05; brief §7 |
 | Testing: a phone on USB through `adb reverse`; remote phones through ngrok | Team, 2026-12-05 |
-| Test data: public sample TikTok clips until the demo set (20–30 Budapest Christmas clips) is ready | Team, 2026-12-05 |
+| Non-voters: 3 automatic reminders before the deadline; whoever still hasn't voted is left out and only the votes cast count (`silence_rule` default `abstain`) | Team, 2026-12-05; brief §3, §4, §15 |
+| Demo destination: the Vienna Christmas markets. The team sends the TikTok links | Team, 2026-12-05; brief §6, §10, §12, §15 |
+| LLM: probably Gemini 4 Hydrogen (exact model ID and key still to confirm) | Team, 2026-12-05; brief §7, §15 |
 
 ## 3. Open decisions
 
-From brief §15:
-- App name. Placeholder for now: "Group Trip", Android package `ro.polihack.grouptrip.prototype`.
-- LLM provider, and who pays for the key. Until then the AI code sits behind one module with a rule-based fallback.
-- Default `silence_rule` for new polls: `agree` or `abstain`.
-- Demo destination and dates (proposal: Budapest, 19–22 December).
+- **TikTok clips come from the chat** (team, 2026-12-05). How I read it, still to confirm: each trip gets a simple group chat in our app; a TikTok link sent there lands in the feed automatically, and the text next to it goes to the AI (which also covers the missing caption); sharing from TikTok to our app posts into the trip's chat. This moves a simple chat from P2 to P0, before the feed. The brief changes only after the confirmation.
+- **Build and ngrok** (evaluated 2026-12-05, recommendation waiting for OK): ngrok stays the backend's public HTTPS address (WebSockets work; the free static domain keeps the URL in the app fixed; the free plan shows a warning page only to browsers, i.e. on the invite page). ngrok doesn't build the app. Expo Go is enough for development; one EAS build (free Expo account) adds the TikTok share button, one-tap invite links and real push. For the jury demo, both phones on USB, so nothing depends on venue Wi-Fi.
+- **Reminders without our own build:** Expo Go on Android can't receive real push. Proposal: the app shows a notification itself when the reminder arrives over the live connection (works while the app is open or recently in the background); real push after P0, if time allows.
+- Demo dates: 19–22 December assumed (the original proposal).
+- App name. Placeholder: "Group Trip", Android package `ro.polihack.grouptrip.prototype`.
 - Who has which role.
 
-New, found in step 1 (blocks step 5):
-- Where the AI gets the clip's text, now that oEmbed has no caption. (a) Whoever shares types the place or a few words in one field, and the AI turns it into place, category and price. (b) Captions copied by hand into the demo set, so the AI extraction runs on real captions. (c) Reading the caption from TikTok's page is scraping, which brief §10 rules out. Proposal: (a) + (b), plus any text TikTok puts in the share itself.
+## 4. Next: plan
 
-New, asked together with the plan:
-- Development build in the cloud (EAS, free Expo account) or locally (Android Studio). Local builds also mean moving the repo out of OneDrive.
-- Real push for reminders (Expo account + Firebase project) or in-app reminders only.
-- The brief §9 additions listed under step 2.
-
-## 4. Next: plan (proposed, waiting for the team's OK)
-
-Each step is one vertical slice (backend + app + tests), tried on a phone before the next step starts.
+Each step is one vertical slice (backend + app + tests), tried on a phone before the next step starts (phone checks are deferred for now).
 
 **Step 1. Make the app start; test the feed on a real phone** (brief §10: "test this first")
-- [x] Add the missing packages with `npx expo install`, the app entry, 3 public sample clips.
-- [ ] Run it in Expo Go over USB (`adb reverse`). Check swipe, autoplay, play/pause, the error fallback. *(waits for the phone setup)*
-- [ ] Decide: keep the player-per-page feed, or switch to the §14 fallback (thumbnail in the feed, player opens on tap).
+- [x] Missing packages, app entry, sample clips.
+- [ ] Try it in Expo Go over USB: swipe, autoplay, play/pause, error screen. *(waits for the phone setup)*
+- [ ] Decide: keep the player-per-page feed, or the §14 fallback (card in the feed, player opens on tap).
 
 **Step 2. P0: trip + invitation, with guest sessions**
-- [ ] Brief first: hosting decided, plus the §9 additions below.
-- [ ] Backend in `backend/`: FastAPI app, Postgres tables for all of §9, guest sessions, `POST /trips`, `POST /trips/join`, `GET /trips`, `GET /trips/{id}`, `WS /trips/{id}/live` (member joined).
-- [ ] App: name screen → my trips → create a trip (name, destination, dates) → trip screen with the invite code and a share button → join by link or code.
-- [ ] Invite link `https://<ngrok domain>/j/<code>`: a FastAPI page that opens the app (`grouptrip://join/<code>`). Typing the code is the fallback.
+- [x] Brief first: hosting decided, guest sessions, §9 additions.
+- [x] Backend: tables, guest sessions, trips, join, invite page, live `member_joined`.
+- [x] App: name → my trips → new trip → trip screen with invite → join by code or link.
+- [ ] Try it with two phones. *(waits for the phone setup)*
 
-**Step 3. P0: anonymous budget**
-- [ ] `PUT /trips/{id}/budget`, `GET /trips/{id}/budget` (your own amount only), `GET /trips/{id}/budget/status` (how many set + rounded range, only when at least 3 budgets are set).
+**Step 3. P0: anonymous budget** ← next
+- [ ] `PUT /trips/{id}/budget`, `GET /trips/{id}/budget` (own amount only), `GET /trips/{id}/budget/status` (how many set + rounded range, only when at least 3 budgets are set).
 - [ ] App: private budget input, „3/4 bugete setate", „sub 800 lei/persoană", the "anonymous to the group, not to the server" explanation.
 - [ ] Tests: no response ever carries someone else's budget; fewer than 3 budgets → no range.
 
 **Step 4. P0: anonymous vote, deadlines, reminders**
-- [ ] Polls with kind, anonymous flag, deadline and `silence_rule`; anyone can add options; one vote per person, changeable until the deadline.
+- [ ] Polls with kind, anonymous flag, deadline; anyone can add options; one vote per person, changeable until the deadline.
 - [ ] Results are totals only. Names only for non-anonymous polls. People who haven't voted only as a number.
-- [ ] Scheduler (every few seconds): reminders to non-voters (halfway and near the end), automatic closing at the deadline with `silence_rule` applied, live updates over WebSocket.
-- [ ] Reminders: in-app banner and notification; real push (Expo + FCM) if the accounts exist.
-- [ ] Short deadlines (e.g. 2 minutes) for the demo.
+- [ ] Scheduler: 3 reminders to non-voters before the deadline, then automatic closing; non-voters are left out (`abstain`). Live updates over WebSocket.
+- [ ] Reminders as notifications shown by the app (see open decisions); short deadlines (e.g. 2 minutes) for the demo.
 
-**Step 5. P0: TikTok feed with voting**
-- [ ] `POST /trips/{id}/feed`: resolve the short link → oEmbed (video id, caption, author, thumbnail) → AI extraction (place, category, price in lei, confidence; validated with Pydantic) → geocoding. The clip shows up at once; the AI result follows over WebSocket.
-- [ ] `GET /trips/{id}/feed` (trip feed + collective feed of the destination), `POST /feed/{id}/react` (anonymous 👍/👎, totals only).
-- [ ] App: the step 1 feed with the overlay buttons 👍/👎, „Cât costă?" (AI price, and whether it fits the group's rounded range), „Fă din asta un vot" (yes/no poll linked to the clip). Share from TikTok (development build) or paste a link (works everywhere). Confidence below 0.6 → confirm or correct the place with one tap.
+**Step 5. P0: group chat + TikTok feed with voting** *(shape depends on the chat confirmation)*
+- [ ] Simple chat per trip (`messages` table, live over WebSocket). A TikTok link in a message → feed item: video id, AI extraction from the message text (place, category, price in lei, confidence; Pydantic-validated), geocoding.
+- [ ] `GET /trips/{id}/feed` (trip + collective feed of the destination), `POST /feed/{id}/react` (anonymous 👍/👎, totals only).
+- [ ] App: the feed with 👍/👎, „Cât costă?", „Fă din asta un vot". Confidence below 0.6 → confirm or correct the place with one tap.
 
 **Step 6. P0: itinerary from votes**
-- [ ] `GET/POST /trips/{id}/itinerary`, `POST /feed/{id}/to-itinerary`, edit, move and delete. The winner of a closed activity or stay poll is added automatically.
-- [ ] App: day-by-day plan built from the trip dates, a "to schedule" bucket, source badges (vote / TikTok / manual), "open in Maps" for each place, and „Adaugă în itinerariu" in the feed.
+- [ ] `GET/POST /trips/{id}/itinerary`, `POST /feed/{id}/to-itinerary`, edit, move, delete; winners of closed activity/stay polls added automatically.
+- [ ] App: day-by-day plan, a "to schedule" bucket, source badges, "open in Maps", „Adaugă în itinerariu" in the feed.
 
 **Step 7. P0: demo-ready**
-- [ ] Demo seed data and a small script for the simulated members (join, set budgets, vote, "away for 3 days").
-- [ ] Development build with the share intent (and push) on both phones. Full rehearsal of the §12 demo; fixes and polish.
+- [ ] Demo seed with the team's Vienna links, plus a script for the simulated members (join, set budgets, vote, "away for 3 days").
+- [ ] Our own build on both phones (if chosen); full rehearsal of the §12 demo; fixes and polish.
 
-**Step 8. P1, in this order:** „Ce ai ratat" (`GET /trips/{id}/digest`: data from the database, the LLM only writes the 3–5 lines) → AI suggestions within the budget (code drops anything above the group cap) → expenses with "who owes whom" in lei.
+**Step 8. P1, in this order:** „Ce ai ratat" → AI suggestions within the budget → expenses with "who owes whom" in lei.
 
-**Step 9. P2, only if time is left:** chat with AI decision extraction, fuel per kilometre, Revolut link.
-
-### Brief §9 additions needed from step 2 on (to approve)
-
-- Data: `users.token_hash` (hash of the guest token), `created_at` on every table (needed by „Ce ai ratat"), `polls.created_by`, `polls.closed_at`, `polls.winning_option_id`, `polls.reminders_sent`, `feed_items.confidence`.
-- Supporting endpoints: `POST /auth/guest`, `GET /me`, `PATCH /me`, `PUT /me/push-token`, `GET /trips`, `GET /trips/{id}`, `GET /trips/{id}/budget` (own amount only), `GET /trips/{id}/polls`, `GET /polls/{id}`, `POST /polls/{id}/options`, `PATCH /feed/{id}` (confirm or correct what the AI extracted), `PATCH /itinerary/{id}`, `DELETE /itinerary/{id}`, `POST /trips/{id}/seen` (updates `last_seen_at`), `GET /j/{code}` (invite page).
+**Step 9. P2, only if time is left:** AI decision extraction from the chat, fuel per kilometre, Revolut link.
 
 ### Implementation choices (mine; say if you want something else)
 
-- Backend: `uv` for the virtualenv and packages; SQLAlchemy 2 with psycopg 3; tables created from the models, plus a reset-and-seed script (no migrations during the hackathon); pytest against a separate local test database; httpx for oEmbed, Nominatim and Expo push.
-- App: expo-router (screens and invite deep links), TanStack Query for server data, `expo-secure-store` for the token, `react-native-webview`, `expo-sharing`, `expo-notifications`. The prototype's visual style stays unless the team's Figma says otherwise.
+- Backend: `uv`; SQLAlchemy 2 with asyncpg (psycopg 3's async mode doesn't run on Windows' default event loop); tables created from the models with `python -m app.manage reset` (no migrations during the hackathon, so a reset wipes the data); pytest against a separate `grouptrip_test` database; API errors carry short English codes (`invite_code_not_found`) that the app turns into Romanian messages.
+- App: expo-router, TanStack Query, `expo-secure-store`, `react-native-webview`, `expo-sharing`. The prototype's visual style (paper, dark green ink, lime accent) unless the team's Figma says otherwise. If the backend forgets a token (e.g. after a reset), the app goes back to the name screen.
 - AI: one backend module; prompts in English, user-facing text in Romanian; every output carries `confidence`; the provider can be swapped.
 
 ## 5. How to run
 
-This section grows with every step.
+Run npm/npx from PowerShell or cmd: on the host laptop, `npx expo` started from Git Bash can't find `node`.
 
-### Mobile app (from step 1)
+### PostgreSQL (host laptop)
 
-Run npm and npx from PowerShell or cmd. On the host laptop, `npx expo` started from Git Bash can't find `node`.
+Portable install in `%LOCALAPPDATA%\weevo-postgres`; start it after every reboot (PowerShell):
+
+```
+$PG = "$env:LOCALAPPDATA\weevo-postgres"
+& "$PG\pgsql\bin\pg_ctl.exe" -D "$PG\data" -l "$PG\postgres.log" start
+```
+
+### Backend
+
+```
+cd backend
+copy .env.example .env                 # once; then edit PUBLIC_BASE_URL when ngrok is set up
+uv sync
+uv run python -m app.manage reset      # first time, or to wipe all data
+uv run pytest                          # 13 tests; needs Postgres running
+uv run uvicorn app.main:app --port 8000 --reload
+```
+
+API docs while it runs: http://localhost:8000/docs
+
+### Mobile app
 
 ```
 cd mobile
@@ -137,10 +146,19 @@ npm run typecheck
 npm start           # starts Metro; open the app in Expo Go
 ```
 
-Phone on USB (USB debugging on): `adb reverse tcp:8081 tcp:8081`, then press `a` in the Metro terminal, or open `exp://127.0.0.1:8081` in Expo Go.
+Phone on USB (USB debugging on):
+
+```
+adb reverse tcp:8081 tcp:8081   # Metro
+adb reverse tcp:8000 tcp:8000   # backend
+```
+
+Then press `a` in the Metro terminal, or open `exp://127.0.0.1:8081` in Expo Go. The app calls `http://localhost:8000` unless `mobile/.env` sets `EXPO_PUBLIC_API_URL` (see `mobile/.env.example`).
+
+Remote phones (not tried yet): `ngrok http --url=<your static domain> 8000`; set `PUBLIC_BASE_URL` in `backend/.env` and `EXPO_PUBLIC_API_URL` in `mobile/.env` to `https://<your static domain>`; Expo Go on a remote phone also needs Metro through a tunnel (`npx expo start --tunnel`).
 
 ### One-time setup (the team does it later)
+
 - Phones: Developer options → USB debugging on; Expo Go from Google Play.
 - `adb`: `winget install -e --id Google.PlatformTools`
-- ngrok: `winget install -e --id Ngrok.Ngrok`, a free ngrok account, `ngrok config add-authtoken <your token>`, and claim the free static domain (the app needs a backend URL that doesn't change).
-- PostgreSQL: installed in step 2.
+- ngrok: `winget install -e --id Ngrok.Ngrok`, a free ngrok account, `ngrok config add-authtoken <your token>`, and claim the free static domain.
