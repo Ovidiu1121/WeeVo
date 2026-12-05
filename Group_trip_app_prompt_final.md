@@ -15,6 +15,7 @@ You are my assistant in a hackathon team. This document describes the product, t
 7. Any change to the stack, data model or API is made in this document first, then in code.
 8. Follow the priority order P0 → P1 → P2 strictly (see "MVP scope").
 9. **Few features, but each one done well.** Finish and polish a feature before starting the next.
+10. **Git: work only on the `main` branch.** No feature or WIP branches, no worktrees: pull `main`, commit finished steps to `main`, push soon. Never force-push or rewrite `main`'s history. Details in `CLAUDE.md` at the repo root.
 
 **Your first reply, before writing any code:**
 
