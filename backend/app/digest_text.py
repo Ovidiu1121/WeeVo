@@ -1,7 +1,7 @@
-"""The words of „Ce ai ratat" (brief §11): 3–5 short Romanian sentences, most important first.
+"""The words of "What you missed" (brief §11): 3–5 short English sentences, most important first.
 
 The LLM writes them from the facts (prompt in English); without an LLM, or when its answer doesn't look right,
-simple Romanian rules write them. The facts come from app/digest_data.py, so nothing private reaches the prompt.
+simple English rules write them. The facts come from app/digest_data.py, so nothing private reaches the prompt.
 """
 
 import hashlib
@@ -14,31 +14,27 @@ from .config import Settings
 from .digest_data import TRIP_ZONE, DigestFacts, local_today
 from .llm import generate_text
 
-NOTHING_NEW = "Nimic nou de la ultima vizită."
+NOTHING_NEW = "Nothing new since your last visit."
 MAX_LINES = 5
 MAX_LINE_LENGTH = 300
 
-MONTHS = ["ian.", "feb.", "mar.", "apr.", "mai", "iun.", "iul.", "aug.", "sept.", "oct.", "nov.", "dec."]
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 
-# ---- Romanian wording ----------------------------------------------------------------------------------------
+# ---- English wording -----------------------------------------------------------------------------------------
 
 
 def count_phrase(count: int, singular: str, plural: str) -> str:
-    """„1 mesaj nou", „3 mesaje noi", „20 de mesaje noi" (Romanian adds „de" from 20 on, and after round hundreds)."""
-    if count == 1:
-        return f"1 {singular}"
-    last_two = count % 100
-    joiner = " de " if count != 0 and (last_two == 0 or last_two >= 20) else " "
-    return f"{count}{joiner}{plural}"
+    """"1 new message", "3 new messages"."""
+    return f"1 {singular}" if count == 1 else f"{count} {plural}"
 
 
 def lei(amount: Decimal) -> str:
-    """1240.5 → „1.240,50 lei", 80 → „80 lei", 1 → „1 leu"."""
-    bani = int((amount * 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
-    whole, rest = divmod(abs(bani), 100)
-    number = f"{whole:,}".replace(",", ".") + (f",{rest:02d}" if rest else "")
-    return f"{number} {'leu' if abs(bani) == 100 else 'lei'}"
+    """1240.5 → "1,240.50 lei", 80 → "80 lei"."""
+    cents = int((amount * 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+    whole, rest = divmod(abs(cents), 100)
+    number = f"{whole:,}" + (f".{rest:02d}" if rest else "")
+    return f"{number} lei"
 
 
 def short_date(day: date) -> str:
@@ -46,25 +42,27 @@ def short_date(day: date) -> str:
 
 
 def deadline_phrase(deadline: datetime, today: date | None = None) -> str:
-    """„până azi la 18:00", „până mâine la 09:30", „până pe 19 dec. la 18:00" (Romanian time)."""
+    """"by today at 18:00", "by tomorrow at 09:30", "by 19 Dec at 18:00" (Bucharest time)."""
     local = deadline.astimezone(TRIP_ZONE)
     today = today or local_today()
     clock = local.strftime("%H:%M")
     if local.date() == today:
-        return f"până azi la {clock}"
+        return f"by today at {clock}"
     if local.date() == today + timedelta(days=1):
-        return f"până mâine la {clock}"
-    return f"până pe {short_date(local.date())} la {clock}"
+        return f"by tomorrow at {clock}"
+    return f"by {short_date(local.date())} at {clock}"
 
 
 def join_names(items: list[str]) -> str:
     if len(items) <= 1:
         return "".join(items)
-    return ", ".join(items[:-1]) + " și " + items[-1]
+    if len(items) == 2:
+        return f"{items[0]} and {items[1]}"
+    return ", ".join(items[:-1]) + " and " + items[-1]
 
 
 def quoted(text: str) -> str:
-    return f"„{text}”"
+    return f"\"{text}\""
 
 
 # ---- Rule-based text -----------------------------------------------------------------------------------------
@@ -77,16 +75,16 @@ def _decisions_line(facts: DigestFacts) -> str | None:
     if len(decisions) == 1:
         decision = decisions[0]
         if decision.winner_label:
-            return f"S-a decis {quoted(decision.question)}: a câștigat {decision.winner_label}."
-        return f"Votul {quoted(decision.question)} s-a închis fără un câștigător."
+            return f"{quoted(decision.question)} was decided: {decision.winner_label} won."
+        return f"The poll {quoted(decision.question)} closed without a winner."
     shown = [
-        f"{quoted(d.question)} → {d.winner_label}" if d.winner_label else f"{quoted(d.question)} fără câștigător"
+        f"{quoted(d.question)} → {d.winner_label}" if d.winner_label else f"{quoted(d.question)} without a winner"
         for d in decisions[:3]
     ]
     extra = len(decisions) - len(shown)
     if extra:
-        shown.append(f"încă {count_phrase(extra, 'vot', 'voturi')}")
-    return f"S-au închis {count_phrase(len(decisions), 'vot', 'voturi')}: {join_names(shown)}."
+        shown.append(f"{count_phrase(extra, 'more poll', 'more polls')}")
+    return f"{count_phrase(len(decisions), 'poll', 'polls')} closed: {join_names(shown)}."
 
 
 def _open_polls_line(facts: DigestFacts) -> str | None:
@@ -95,31 +93,29 @@ def _open_polls_line(facts: DigestFacts) -> str | None:
         return None
     first = polls[0]
     if len(polls) == 1:
-        return f"Te așteaptă votul {quoted(first.question)}, {deadline_phrase(first.deadline, facts.today)}."
+        return f"The poll {quoted(first.question)} is waiting for your vote, {deadline_phrase(first.deadline, facts.today)}."
     return (
-        f"Te așteaptă {count_phrase(len(polls), 'vot', 'voturi')}; primul se închide "
-        f"{deadline_phrase(first.deadline, facts.today).removeprefix('până ')}: {quoted(first.question)}."
+        f"{count_phrase(len(polls), 'poll is', 'polls are')} waiting for your vote; the first closes "
+        f"{deadline_phrase(first.deadline, facts.today)}: {quoted(first.question)}."
     )
 
 
 def _money_line(facts: DigestFacts) -> str | None:
     owe, owed = facts.money.owe, facts.money.owed_to_you
     new = facts.counts.new_expenses
-    added = f"S-au adăugat {count_phrase(new, 'cheltuială nouă', 'cheltuieli noi')} cu tine" if new else None
-    if added and new == 1:
-        added = "S-a adăugat o cheltuială nouă cu tine"
+    added = f"{count_phrase(new, 'new expense was', 'new expenses were')} added with you" if new else None
     if owe > 0:
-        position = f"ai de dat {lei(owe)} în total"
+        position = f"you owe {lei(owe)} in total"
     elif owed > 0:
-        position = f"grupul îți datorează {lei(owed)}"
+        position = f"the group owes you {lei(owed)}"
     else:
         position = None
     if added and position:
-        return f"{added}; acum {position}."
+        return f"{added}; now {position}."
     if position:
         return position[0].upper() + position[1:] + "."
     if added:
-        return f"{added}, iar acum ești la zi cu banii."
+        return f"{added}, and you're all settled up."
     return None
 
 
@@ -130,28 +126,30 @@ def _tomorrow_line(facts: DigestFacts) -> str | None:
     first = tomorrow.items[0]
     what = first.title
     if first.start_time:
-        what += f" la {first.start_time}"
+        what += f" at {first.start_time}"
     if first.place_name and first.place_name != first.title:
         what += f" ({first.place_name})"
     extra = len(tomorrow.items) - 1
     more = ""
     if extra:
-        more = ", plus încă o activitate" if extra == 1 else f", plus încă {count_phrase(extra, '', 'activități')}"
-    return f"Mâine, {short_date(tomorrow.day)}: {what}{more}."
+        more = ", plus 1 more activity" if extra == 1 else f", plus {extra} more activities"
+    return f"Tomorrow, {short_date(tomorrow.day)}: {what}{more}."
 
 
 def _activity_line(facts: DigestFacts) -> str | None:
     counts = facts.counts
     parts = []
     if counts.new_messages:
-        parts.append(f"{count_phrase(counts.new_messages, 'mesaj nou', 'mesaje noi')} în chat")
+        parts.append(f"{count_phrase(counts.new_messages, 'new message', 'new messages')} in the chat")
     if counts.new_feed_items:
-        parts.append(f"{count_phrase(counts.new_feed_items, 'clip nou', 'clipuri noi')} în feed")
+        parts.append(f"{count_phrase(counts.new_feed_items, 'new clip', 'new clips')} in the feed")
     if counts.new_itinerary_items:
-        parts.append(f"{count_phrase(counts.new_itinerary_items, 'activitate nouă', 'activități noi')} în itinerariu")
+        parts.append(
+            f"{count_phrase(counts.new_itinerary_items, 'new activity', 'new activities')} in the itinerary"
+        )
     if not parts:
         return None
-    return f"Cât ai lipsit: {join_names(parts)}."
+    return f"While you were away: {join_names(parts)}."
 
 
 def _members_line(facts: DigestFacts) -> str | None:
@@ -159,9 +157,9 @@ def _members_line(facts: DigestFacts) -> str | None:
     if not names:
         return None
     if len(names) == 1:
-        return f"{names[0]} a intrat în excursie."
-    shown = names[:3] if len(names) <= 3 else names[:2] + [f"încă {len(names) - 2}"]
-    return f"{join_names(shown)} au intrat în excursie."
+        return f"{names[0]} joined the trip."
+    shown = names[:3] if len(names) <= 3 else names[:2] + [f"{len(names) - 2} more"]
+    return f"{join_names(shown)} joined the trip."
 
 
 def rule_lines(facts: DigestFacts) -> list[str]:
@@ -188,15 +186,14 @@ def rule_lines(facts: DigestFacts) -> list[str]:
 # ---- LLM text ------------------------------------------------------------------------------------------------
 
 SYSTEM = (
-    "You write the 'What you missed' summary of a group-trip planning app for Romanian friends. "
-    "Write in Romanian with correct diacritics (ă â î ș ț), warm and friendly, addressing the reader as „tu” "
-    "(second person singular). Use only the facts you are given: never invent names, places, amounts, times or "
+    "You write the 'What you missed' summary of a group-trip planning app for friends. "
+    "Write in English, warm and friendly, addressing the reader as \"you\". Use only the facts you are given: never invent names, places, amounts, times or "
     "decisions, and never guess who voted for what."
 )
 
 
 def prompt_facts(facts: DigestFacts) -> dict:
-    """The facts as the model sees them: amounts and times already written the Romanian way, so it copies them."""
+    """The facts as the model sees them: amounts and times already written out, so it copies them."""
     return {
         "trip": facts.trip_name,
         "destination": facts.destination,
@@ -239,7 +236,7 @@ def build_prompt(facts: DigestFacts) -> str:
         "- Most important first: decisions taken, votes waiting for the reader (with when they close), money the "
         "reader owes or is owed, tomorrow's plan, then the rest of the activity.\n"
         "- Skip facts that are empty, null or zero. Copy amounts, dates and times exactly as written.\n"
-        "- Put poll questions in Romanian quotes „like this”."
+        "- Put poll questions in double quotes."
     )
 
 

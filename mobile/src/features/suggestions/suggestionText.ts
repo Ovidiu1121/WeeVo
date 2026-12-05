@@ -7,8 +7,8 @@ export type Suggestion = {
   id: string;
   title: string;
   category: SuggestionCategory;
-  price_estimate_ron: number;
-  price_note: string;
+  price_estimate_ron: number | null;
+  price_note: string | null;
   description: string;
   place_name: string | null;
   confidence: number;
@@ -28,26 +28,34 @@ export const MIN_POLL_OPTIONS = 2;
 export const MAX_POLL_OPTIONS = 4;
 
 export const TABS: { key: CategoryTab; label: string }[] = [
-  { key: 'all', label: 'Toate' },
-  { key: 'stay', label: 'Cazare' },
-  { key: 'activity', label: 'Activități' },
-  { key: 'food', label: 'Mâncare' },
+  { key: 'all', label: 'All' },
+  { key: 'stay', label: 'Stays' },
+  { key: 'activity', label: 'Activities' },
+  { key: 'food', label: 'Food' },
 ];
 
-export const PRIVACY_LINE = 'Am ținut cont de bugetul tuturor, fără să aflăm cât are fiecare.';
+export const PRIVACY_LINE = "Based on everyone's budget, without us knowing what each person has.";
 
-/** 1250 → "1.250" (Romanian thousands dot; done by hand so Hermes and Node agree). */
+/** 1250 → "1,250" (thousands comma; done by hand so Hermes and Node agree). */
 export function groupThousands(amount: number): string {
-  return String(Math.round(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return String(Math.round(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-/** "~450 lei/persoană". */
+/** "~450 lei/person". */
 export function priceLabel(amount: number): string {
-  return `~${groupThousands(amount)} lei/persoană`;
+  return `~${groupThousands(amount)} lei/person`;
 }
 
 export function notReadyText(budgetsSet: number, members: number): string {
-  return `Apar după ce cel puțin ${MIN_BUDGETS} oameni își setează bugetul (${budgetsSet}/${members} până acum).`;
+  return `They show up once at least ${MIN_BUDGETS} people set their budget (${budgetsSet}/${members} so far).`;
+}
+
+/** A suggestion with a known price. Ones without a price are never shown. */
+export type PricedSuggestion = Suggestion & { price_estimate_ron: number };
+
+/** Keeps only the suggestions that have a price. */
+export function withPrice(suggestions: Suggestion[]): PricedSuggestion[] {
+  return suggestions.filter((suggestion): suggestion is PricedSuggestion => suggestion.price_estimate_ron != null);
 }
 
 /** Adds or removes an id; never more than MAX_POLL_OPTIONS. */
@@ -61,9 +69,9 @@ export function canMakePoll(count: number): boolean {
 }
 
 const QUESTIONS: Record<SuggestionCategory, { question: string; kind: 'stay' | 'activity' | 'other' }> = {
-  stay: { question: 'Unde ne cazăm?', kind: 'stay' },
-  activity: { question: 'Ce facem?', kind: 'activity' },
-  food: { question: 'Unde mâncăm?', kind: 'other' },
+  stay: { question: 'Where do we stay?', kind: 'stay' },
+  activity: { question: 'What do we do?', kind: 'activity' },
+  food: { question: 'Where do we eat?', kind: 'other' },
 };
 
 export type PollDraft = {
@@ -75,11 +83,11 @@ export type PollDraft = {
 };
 
 /** The body of POST /trips/{id}/polls for the chosen suggestions: anonymous from 3 members, closes in a day. */
-export function pollDraft(chosen: Suggestion[], memberCount: number, now: Date): PollDraft {
+export function pollDraft(chosen: PricedSuggestion[], memberCount: number, now: Date): PollDraft {
   const categories = new Set(chosen.map(suggestion => suggestion.category));
   const first = chosen[0]?.category;
   const { question, kind } =
-    categories.size === 1 && first ? QUESTIONS[first] : { question: 'Ce alegem?', kind: 'other' as const };
+    categories.size === 1 && first ? QUESTIONS[first] : { question: 'What do we pick?', kind: 'other' as const };
   return {
     question,
     kind,

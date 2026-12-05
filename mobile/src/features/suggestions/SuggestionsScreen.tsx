@@ -16,14 +16,15 @@ import {
   PRIVACY_LINE,
   TABS,
   toggleSelection,
+  withPrice,
   type CategoryTab,
-  type Suggestion,
+  type PricedSuggestion,
   type SuggestionsResponse,
 } from './suggestionText';
 
 const SOURCE_TEXT: Record<SuggestionsResponse['generated_by'], string> = {
-  llm: 'Propuse de AI. Aplicația a păstrat doar ce încape în bugetul tuturor.',
-  curated: 'Locuri cunoscute, cu prețuri estimate de noi.',
+  llm: "Suggested by AI. The app kept only what fits everyone's budget.",
+  curated: 'Well-known places, with prices we estimated.',
   none: '',
 };
 
@@ -58,7 +59,7 @@ function SuggestionItem({
   onToggle,
   onAdd,
 }: {
-  suggestion: Suggestion;
+  suggestion: PricedSuggestion;
   chosen: boolean;
   canChoose: boolean;
   added: boolean;
@@ -69,21 +70,21 @@ function SuggestionItem({
 }) {
   return (
     <Card>
-      <Text style={local.badge}>În bugetul tuturor</Text>
+      <Text style={local.badge}>Within everyone's budget</Text>
       <Text accessibilityRole="header" style={local.itemTitle}>{suggestion.title}</Text>
       <Text style={local.price}>
         {priceLabel(suggestion.price_estimate_ron)}
-        <Text style={local.note}> · {suggestion.price_note}</Text>
+        {suggestion.price_note ? <Text style={local.note}> · {suggestion.price_note}</Text> : null}
       </Text>
       <Muted>{suggestion.description}</Muted>
       {suggestion.place_name && suggestion.place_name !== suggestion.title && (
         <Text style={local.place}>📍 {suggestion.place_name}</Text>
       )}
-      {suggestion.confidence < 0.6 && <Text style={local.note}>Prețul e orientativ: verifică-l înainte să rezervați.</Text>}
+      {suggestion.confidence < 0.6 && <Text style={local.note}>The price is a rough estimate: check it before you book.</Text>}
       {addError && <ErrorText>{addError}</ErrorText>}
       <View style={local.actions}>
         <Button
-          title={added ? 'Adăugat în itinerariu ✓' : 'Adaugă în itinerariu'}
+          title={added ? 'Added to itinerary ✓' : 'Add to itinerary'}
           variant="secondary"
           busy={adding}
           disabled={added}
@@ -92,13 +93,13 @@ function SuggestionItem({
         <Pressable
           accessibilityRole="checkbox"
           accessibilityState={{ checked: chosen, disabled: !chosen && !canChoose }}
-          accessibilityLabel={`Alege „${suggestion.title}” pentru un vot`}
+          accessibilityLabel={`Pick "${suggestion.title}" for a poll`}
           disabled={!chosen && !canChoose}
           onPress={onToggle}
           style={[local.choose, chosen && local.chooseOn, !chosen && !canChoose && local.chooseOff]}
         >
           <Text style={[local.chooseText, chosen && local.chooseTextOn]}>
-            {chosen ? '✓ Aleasă pentru vot' : 'Alege pentru vot'}
+            {chosen ? '✓ Picked for a poll' : 'Pick for a poll'}
           </Text>
         </Pressable>
       </View>
@@ -109,8 +110,8 @@ function SuggestionItem({
 export function SuggestionsScreen({ tripId }: { tripId: number }) {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<CategoryTab>('all');
-  // Kept across tabs: a poll can mix a stay seen under „Cazare” with one seen under „Toate”.
-  const [chosen, setChosen] = useState<Suggestion[]>([]);
+  // Kept across tabs: a poll can mix a stay seen under "Stays" with one seen under "All".
+  const [chosen, setChosen] = useState<PricedSuggestion[]>([]);
   const [added, setAdded] = useState<string[]>([]);
   const [addError, setAddError] = useState<{ id: string; message: string } | null>(null);
 
@@ -121,7 +122,7 @@ export function SuggestionsScreen({ tripId }: { tripId: number }) {
   });
 
   const add = useMutation({
-    mutationFn: (suggestion: Suggestion) => addToItinerary(tripId, suggestion),
+    mutationFn: (suggestion: PricedSuggestion) => addToItinerary(tripId, suggestion),
     onMutate: () => setAddError(null),
     onSuccess: (_item, suggestion) => {
       setAdded(ids => [...ids, suggestion.id]);
@@ -139,41 +140,42 @@ export function SuggestionsScreen({ tripId }: { tripId: number }) {
     },
   });
 
-  function toggle(suggestion: Suggestion) {
+  function toggle(suggestion: PricedSuggestion) {
     poll.reset();
     const ids = toggleSelection(chosen.map(item => item.id), suggestion.id);
     const known = [...chosen, suggestion];
-    setChosen(ids.map(id => known.find(item => item.id === id)).filter((item): item is Suggestion => item !== undefined));
+    setChosen(ids.map(id => known.find(item => item.id === id)).filter((item): item is PricedSuggestion => item !== undefined));
   }
 
   const data = query.data;
+  const suggestions = data ? withPrice(data.suggestions) : [];
   return (
     <Screen refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}>
-      <Stack.Screen options={{ title: 'Sugestii în buget' }} />
+      <Stack.Screen options={{ title: 'Budget suggestions' }} />
       <Tabs value={tab} onChange={setTab} />
-      {query.isPending && <Muted>Caut variante care încap în bugetul tuturor…</Muted>}
+      {query.isPending && <Muted>Looking for options that fit everyone's budget…</Muted>}
       {query.isError && (
         <>
           <ErrorText>{errorMessage(query.error)}</ErrorText>
-          <Button title="Reîncearcă" variant="secondary" onPress={() => void query.refetch()} />
+          <Button title="Retry" variant="secondary" onPress={() => void query.refetch()} />
         </>
       )}
       {data && !data.ready && <Notice>{notReadyText(data.budgets_set, data.members)}</Notice>}
       {data?.ready && (
         <>
           <Notice>
-            {data.range_label ? `Toate încap ${data.range_label}. ` : ''}
+            {data.range_label ? `All fit ${data.range_label}. ` : ''}
             {PRIVACY_LINE}
           </Notice>
           {SOURCE_TEXT[data.generated_by] !== '' && <Muted>{SOURCE_TEXT[data.generated_by]}</Muted>}
-          {data.suggestions.length === 0 && (
+          {suggestions.length === 0 && (
             <Muted>
               {data.generated_by === 'none'
-                ? 'Încă nu avem sugestii pentru această destinație.'
-                : 'Nu am găsit nimic aici care să încapă în bugetul tuturor.'}
+                ? 'We have no suggestions for this destination yet.'
+                : "Nothing here fits everyone's budget."}
             </Muted>
           )}
-          {data.suggestions.map(suggestion => (
+          {suggestions.map(suggestion => (
             <SuggestionItem
               key={suggestion.id}
               suggestion={suggestion}
@@ -191,21 +193,21 @@ export function SuggestionsScreen({ tripId }: { tripId: number }) {
       {chosen.length > 0 && (
         <Card>
           <Text style={local.itemTitle}>
-            {chosen.length === 1 ? '1 variantă aleasă' : `${chosen.length} variante alese`}
+            {chosen.length === 1 ? '1 option picked' : `${chosen.length} options picked`}
           </Text>
           <Muted>
             {canMakePoll(chosen.length)
               ? chosen.map(item => item.title).join(' · ')
-              : `Alege între ${MIN_POLL_OPTIONS} și ${MAX_POLL_OPTIONS} variante pentru un vot.`}
+              : `Pick between ${MIN_POLL_OPTIONS} and ${MAX_POLL_OPTIONS} options for a poll.`}
           </Muted>
           {poll.isError && <ErrorText>{pollErrorMessage(poll.error)}</ErrorText>}
           <Button
-            title="Fă un vot cu ele"
+            title="Make it a vote"
             busy={poll.isPending}
             disabled={!canMakePoll(chosen.length)}
             onPress={() => poll.mutate()}
           />
-          <Button title="Renunță la selecție" variant="secondary" disabled={poll.isPending} onPress={() => setChosen([])} />
+          <Button title="Clear selection" variant="secondary" disabled={poll.isPending} onPress={() => setChosen([])} />
         </Card>
       )}
     </Screen>

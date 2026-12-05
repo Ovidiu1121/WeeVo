@@ -72,11 +72,11 @@ def in_minutes(minutes: float) -> str:
 
 def poll_body(**overrides) -> dict:
     body = {
-        "question": "Mergem la Albertina?",
+        "question": "Shall we go to Albertina?",
         "kind": "activity",
         "is_anonymous": True,
         "deadline": in_minutes(60),
-        "options": [{"label": "Da"}, {"label": "Nu"}],
+        "options": [{"label": "Yes"}, {"label": "No"}],
     }
     return body | overrides
 
@@ -163,19 +163,19 @@ def assert_shape(poll: dict) -> None:
 def test_a_new_poll_starts_open_with_nobody_voted(client, group):
     trip = group(*FOUR)
     poll = create_poll(
-        client, trip, options=[{"label": "Da", "price_estimate": 120.555}, {"label": "Nu", "price_estimate": None}]
+        client, trip, options=[{"label": "Yes", "price_estimate": 120.555}, {"label": "No", "price_estimate": None}]
     )
     assert_shape(poll)
     assert poll["trip_id"] == trip.trip_id
     assert (poll["question"], poll["kind"], poll["is_anonymous"], poll["status"]) == (
-        "Mergem la Albertina?", "activity", True, "open",
+        "Shall we go to Albertina?", "activity", True, "open",
     )  # fmt: skip
     assert poll["created_by_name"] == "Ana"
     assert (poll["members"], poll["voted_count"], poll["not_voted_count"]) == (4, 0, 4)
     assert (poll["my_option_id"], poll["winning_option_id"], poll["closed_at"], poll["reminders_sent"]) == (None,) * 3 + (0,)
     assert [(o["label"], o["price_estimate"], o["votes"], o["voters"]) for o in poll["options"]] == [
-        ("Da", 120.56, None, None),
-        ("Nu", None, None, None),
+        ("Yes", 120.56, None, None),
+        ("No", None, None, None),
     ]
     assert abs((parse(poll["deadline"]) - parse(poll["created_at"])).total_seconds() - 3600) < 5
     assert poll["deadline"].endswith("Z") and poll["created_at"].endswith("Z")
@@ -204,13 +204,13 @@ def test_kind_and_anonymity_have_defaults(client, group):
         {"question": "   "},
         {"question": "x" * 201},
         {"kind": "party"},
-        {"options": [{"label": "Da"}]},
+        {"options": [{"label": "Yes"}]},
         {"options": [{"label": f"Varianta {i}"} for i in range(11)]},
-        {"options": [{"label": "Da"}, {"label": "x" * 121}]},
-        {"options": [{"label": "Da"}, {"label": " "}]},
-        {"options": [{"label": "Da", "price_estimate": -1}, {"label": "Nu"}]},
+        {"options": [{"label": "Yes"}, {"label": "x" * 121}]},
+        {"options": [{"label": "Yes"}, {"label": " "}]},
+        {"options": [{"label": "Yes", "price_estimate": -1}, {"label": "No"}]},
         {"deadline": (datetime.now() + timedelta(hours=1)).isoformat()},  # no time zone
-        {"deadline": "mâine"},
+        {"deadline": "tomorrow"},
     ],
 )
 def test_malformed_polls_are_rejected(client, group, overrides):
@@ -233,7 +233,7 @@ def test_the_deadline_is_between_one_minute_and_thirty_days_ahead(client, group,
 
 def test_option_labels_must_differ_ignoring_case(client, group):
     trip = group(*FOUR)
-    body = poll_body(options=[{"label": "Da"}, {"label": "Nu"}, {"label": " da "}])
+    body = poll_body(options=[{"label": "Yes"}, {"label": "No"}, {"label": " yes "}])
     response = client.post(f"/trips/{trip.trip_id}/polls", json=body, headers=trip["Ana"])
     assert (response.status_code, response.json()["detail"]) == (422, "duplicate_option")
 
@@ -247,7 +247,7 @@ def test_an_anonymous_poll_needs_at_least_three_members(client, group):
 
 
 def test_an_option_can_point_at_a_clip_of_the_trip_or_of_its_destination(client, group):
-    vienna = group(*FOUR, destination="Viena")
+    vienna = group(*FOUR, destination="Vienna")
     other_vienna = group("Ema", destination="Wien, Austria")
     bran = group("Felix", destination="Bran")
 
@@ -273,7 +273,7 @@ def test_an_option_can_point_at_a_clip_of_the_trip_or_of_its_destination(client,
     own, collective, other_group, elsewhere = client.portal.call(add_clips)
 
     def with_clip(clip_id: int):
-        options = [{"label": "Da", "feed_item_id": clip_id, "price_estimate": 50}, {"label": "Nu"}]
+        options = [{"label": "Yes", "feed_item_id": clip_id, "price_estimate": 50}, {"label": "No"}]
         return client.post(f"/trips/{vienna.trip_id}/polls", json=poll_body(options=options), headers=vienna["Ana"])
 
     for clip_id in (own, collective, other_group):
@@ -292,7 +292,7 @@ def test_an_option_can_point_at_a_clip_of_the_trip_or_of_its_destination(client,
 def test_outsiders_get_404_everywhere(client, group, make_guest):
     trip = group(*FOUR)
     poll = create_poll(client, trip)
-    outsider = make_guest("Străin")
+    outsider = make_guest("Stranger")
 
     for method, path in [("post", f"/trips/{trip.trip_id}/polls"), ("get", f"/trips/{trip.trip_id}/polls")]:
         response = client.request(method, path, json=poll_body(), headers=outsider)
@@ -329,15 +329,15 @@ def test_one_vote_per_person_that_can_change_until_the_deadline(client, group):
     trip = group(*FOUR)
     poll = create_poll(client, trip)
 
-    first = vote(client, trip, "Bogdan", poll, "Da")
+    first = vote(client, trip, "Bogdan", poll, "Yes")
     assert first.status_code == 200
     assert (first.json()["my_option_id"], first.json()["voted_count"], first.json()["not_voted_count"]) == (
-        option_id(poll, "Da"), 1, 3,
+        option_id(poll, "Yes"), 1, 3,
     )  # fmt: skip
-    changed = vote(client, trip, "Bogdan", poll, "Nu").json()
-    assert (changed["my_option_id"], changed["voted_count"]) == (option_id(poll, "Nu"), 1)
+    changed = vote(client, trip, "Bogdan", poll, "No").json()
+    assert (changed["my_option_id"], changed["voted_count"]) == (option_id(poll, "No"), 1)
 
-    assert read(client, trip, "Bogdan", poll)["my_option_id"] == option_id(poll, "Nu")
+    assert read(client, trip, "Bogdan", poll)["my_option_id"] == option_id(poll, "No")
     assert read(client, trip, "Cristi", poll)["my_option_id"] is None  # only ever your own vote
 
 
@@ -363,7 +363,7 @@ def test_anyone_in_the_trip_can_add_options_while_the_poll_is_open(client, group
 
     for i in range(12, 21):
         assert client.post(f"/polls/{poll['id']}/options", json={"label": f"Varianta {i}"}, headers=trip["Ana"]).status_code == 201
-    too_many = client.post(f"/polls/{poll['id']}/options", json={"label": "Încă una"}, headers=trip["Ana"])
+    too_many = client.post(f"/polls/{poll['id']}/options", json={"label": "One more"}, headers=trip["Ana"])
     assert (too_many.status_code, too_many.json()["detail"]) == (422, "too_many_options")
 
 
@@ -374,13 +374,13 @@ def test_nothing_is_accepted_after_the_deadline_even_before_the_scheduler_closes
     assert read(client, trip, "Bogdan", poll)["status"] == "open"  # the scheduler hasn't run
 
     for response in (
-        vote(client, trip, "Bogdan", poll, "Da"),
+        vote(client, trip, "Bogdan", poll, "Yes"),
         client.post(f"/polls/{poll['id']}/options", json={"label": "Poate"}, headers=trip["Bogdan"]),
     ):
         assert (response.status_code, response.json()["detail"]) == (409, "poll_closed")
 
     tick(client, datetime.now(UTC))
-    assert (vote(client, trip, "Bogdan", poll, "Da").status_code, read(client, trip, "Ana", poll)["status"]) == (409, "closed")
+    assert (vote(client, trip, "Bogdan", poll, "Yes").status_code, read(client, trip, "Ana", poll)["status"]) == (409, "closed")
 
 
 # Anonymity on every endpoint and event ----------------------------------------------------------
@@ -405,8 +405,8 @@ def test_an_open_anonymous_poll_shows_only_how_many_voted(client, group):
     trip = group(*FOUR)
     poll = create_poll(client, trip, is_anonymous=True)
     posted = [
-        vote(client, trip, "Bogdan", poll, "Da"),
-        vote(client, trip, "Cristi", poll, "Nu"),
+        vote(client, trip, "Bogdan", poll, "Yes"),
+        vote(client, trip, "Cristi", poll, "No"),
         client.post(f"/polls/{poll['id']}/options", json={"label": "Poate"}, headers=trip["Dana"]),
     ]
     assert [(r.json()["voted_count"], r.json()["not_voted_count"]) for r in posted] == [(1, 3), (2, 2), (2, 2)]
@@ -427,16 +427,16 @@ def test_an_open_anonymous_poll_shows_only_how_many_voted(client, group):
 def test_a_closed_anonymous_poll_shows_totals_but_never_names(client, group):
     trip = group(*FOUR)
     poll = create_poll(client, trip, is_anonymous=True)
-    vote(client, trip, "Bogdan", poll, "Da")
-    vote(client, trip, "Cristi", poll, "Da")
-    vote(client, trip, "Dana", poll, "Nu")
+    vote(client, trip, "Bogdan", poll, "Yes")
+    vote(client, trip, "Cristi", poll, "Yes")
+    vote(client, trip, "Dana", poll, "No")
     tick(client, parse(poll["deadline"]) + timedelta(seconds=1))
 
     for viewer in FOUR:
         for endpoint, view, text in every_view(client, trip, viewer, poll):
             assert view["status"] == "closed", endpoint
-            assert [(o["label"], o["votes"], o["voters"]) for o in view["options"]] == [("Da", 2, None), ("Nu", 1, None)]
-            assert view["winning_option_id"] == option_id(poll, "Da")
+            assert [(o["label"], o["votes"], o["voters"]) for o in view["options"]] == [("Yes", 2, None), ("No", 1, None)]
+            assert view["winning_option_id"] == option_id(poll, "Yes")
             assert (view["voted_count"], view["not_voted_count"]) == (3, 1)
             for voter in ("Bogdan", "Cristi", "Dana"):
                 assert voter not in text, endpoint
@@ -444,10 +444,10 @@ def test_a_closed_anonymous_poll_shows_totals_but_never_names(client, group):
 
 def test_a_public_poll_shows_who_voted_what_but_non_voters_only_as_a_number(client, group):
     trip = group(*FOUR)
-    poll = create_poll(client, trip, is_anonymous=False, question="Unde mâncăm?")
-    vote(client, trip, "Bogdan", poll, "Da")
-    vote(client, trip, "Ana", poll, "Da")
-    vote(client, trip, "Cristi", poll, "Nu")
+    poll = create_poll(client, trip, is_anonymous=False, question="Where do we eat?")
+    vote(client, trip, "Bogdan", poll, "Yes")
+    vote(client, trip, "Ana", poll, "Yes")
+    vote(client, trip, "Cristi", poll, "No")
 
     for viewer in FOUR:
         for endpoint, view, text in every_view(client, trip, viewer, poll):
@@ -460,16 +460,16 @@ def test_live_events_carry_ids_and_counts_only(client, group):
     trip = group(*FOUR)
     with live(client, trip, "Ana", "Dana") as (ana, dana):
         poll = create_poll(client, trip, is_anonymous=True)
-        vote(client, trip, "Bogdan", poll, "Da")
-        vote(client, trip, "Bogdan", poll, "Nu")  # a changed anonymous vote: nothing visible changes, no event
-        vote(client, trip, "Cristi", poll, "Nu")
+        vote(client, trip, "Bogdan", poll, "Yes")
+        vote(client, trip, "Bogdan", poll, "No")  # a changed anonymous vote: nothing visible changes, no event
+        vote(client, trip, "Cristi", poll, "No")
         client.post(f"/polls/{poll['id']}/options", json={"label": "Poate"}, headers=trip["Dana"])
 
         # Far deadline: no reminder of its own is due when the tick below closes the first poll.
         public = create_poll(client, trip, is_anonymous=False, deadline=in_minutes(29 * 24 * 60))
-        vote(client, trip, "Bogdan", public, "Da")
-        vote(client, trip, "Bogdan", public, "Nu")  # public: names move, so everyone refreshes
-        vote(client, trip, "Bogdan", public, "Nu")  # the same vote again changes nothing
+        vote(client, trip, "Bogdan", public, "Yes")
+        vote(client, trip, "Bogdan", public, "No")  # public: names move, so everyone refreshes
+        vote(client, trip, "Bogdan", public, "No")  # the same vote again changes nothing
 
         expected = [
             {"type": "poll_created", "trip_id": trip.trip_id, "poll_id": poll["id"], "question": poll["question"]},
@@ -483,7 +483,7 @@ def test_live_events_carry_ids_and_counts_only(client, group):
         assert events_so_far(client, trip, ana, dana) == [expected, expected]
 
         tick(client, parse(poll["deadline"]) + timedelta(seconds=1))
-        closed = [{"type": "poll_closed", "trip_id": trip.trip_id, "poll_id": poll["id"], "winning_option_id": option_id(poll, "Nu")}]
+        closed = [{"type": "poll_closed", "trip_id": trip.trip_id, "poll_id": poll["id"], "winning_option_id": option_id(poll, "No")}]
         assert events_so_far(client, trip, ana, dana) == [closed, closed]
 
 
@@ -493,7 +493,7 @@ def test_live_events_carry_ids_and_counts_only(client, group):
 def test_reminders_go_only_to_people_who_havent_voted_at_50_75_and_90_percent(client, group):
     trip = group(*FOUR)
     poll = create_poll(client, trip, deadline=in_minutes(2))
-    vote(client, trip, "Bogdan", poll, "Da")
+    vote(client, trip, "Bogdan", poll, "Yes")
 
     def reminder(number: int) -> dict:
         return {"type": "poll_reminder", "poll_id": poll["id"], "question": poll["question"], "deadline": poll["deadline"], "reminder": number}
@@ -523,7 +523,7 @@ def test_no_reminder_when_everyone_has_voted(client, group):
     trip = group(*FOUR)
     poll = create_poll(client, trip)
     for name in FOUR:
-        vote(client, trip, name, poll, "Da")
+        vote(client, trip, name, poll, "Yes")
     assert tick(client, share_of_time(poll, 0.95)).reminders == []
     assert read(client, trip, "Ana", poll)["reminders_sent"] == 0
 
@@ -532,8 +532,8 @@ def test_a_reminder_is_also_pushed_to_non_voters_with_a_push_token(client, group
     trip = group(*FOUR)
     for name in ("Ana", "Bogdan", "Cristi"):  # Dana has no push token
         client.put("/me/push-token", json={"push_token": f"ExponentPushToken[{name}]"}, headers=trip[name])
-    poll = create_poll(client, trip, question="Mergem la Prater?", deadline=in_minutes(10))
-    vote(client, trip, "Bogdan", poll, "Da")
+    poll = create_poll(client, trip, question="Shall we go to Prater?", deadline=in_minutes(10))
+    vote(client, trip, "Bogdan", poll, "Yes")
 
     pushes = []
 
@@ -545,8 +545,8 @@ def test_a_reminder_is_also_pushed_to_non_voters_with_a_push_token(client, group
     assert pushes == [
         {
             "tokens": ["ExponentPushToken[Ana]", "ExponentPushToken[Cristi]"],
-            "title": "Mai ai de votat",
-            "body": "„Mergem la Prater?” se închide în 5 min.",
+            "title": "Time to vote",
+            "body": "\"Shall we go to Prater?\" closes in 5 min.",
             "data": {"tripId": trip.trip_id, "pollId": poll["id"]},
         }
     ]
@@ -570,23 +570,23 @@ def winners(monkeypatch) -> list[tuple[int, int]]:
 def test_at_the_deadline_the_most_voted_option_wins(client, group, winners):
     trip = group(*FOUR)
     poll = create_poll(client, trip)
-    vote(client, trip, "Bogdan", poll, "Da")
-    vote(client, trip, "Cristi", poll, "Da")
-    vote(client, trip, "Dana", poll, "Nu")  # Ana stays silent: abstains
+    vote(client, trip, "Bogdan", poll, "Yes")
+    vote(client, trip, "Cristi", poll, "Yes")
+    vote(client, trip, "Dana", poll, "No")  # Ana stays silent: abstains
 
     now = parse(poll["deadline"]) + timedelta(seconds=2)
     assert tick(client, now).closed == [poll["id"]]
     view = read(client, trip, "Ana", poll)
-    assert (view["status"], parse(view["closed_at"]), view["winning_option_id"]) == ("closed", now, option_id(poll, "Da"))
-    assert winners == [(poll["id"], option_id(poll, "Da"))]
+    assert (view["status"], parse(view["closed_at"]), view["winning_option_id"]) == ("closed", now, option_id(poll, "Yes"))
+    assert winners == [(poll["id"], option_id(poll, "Yes"))]
     assert tick(client, now + timedelta(seconds=5)).closed == []  # closing is idempotent
 
 
 def test_a_tie_or_no_votes_closes_without_a_winner(client, group, winners):
     trip = group(*FOUR)
     tie, empty = create_poll(client, trip), create_poll(client, trip)
-    vote(client, trip, "Bogdan", tie, "Da")
-    vote(client, trip, "Cristi", tie, "Nu")
+    vote(client, trip, "Bogdan", tie, "Yes")
+    vote(client, trip, "Cristi", tie, "No")
 
     assert sorted(tick(client, parse(empty["deadline"]) + timedelta(seconds=1)).closed) == sorted([tie["id"], empty["id"]])
     for poll in (tie, empty):
@@ -597,16 +597,16 @@ def test_a_tie_or_no_votes_closes_without_a_winner(client, group, winners):
 
 def test_a_winning_activity_lands_in_the_itinerary_and_everyone_refreshes_it(client, group):
     trip = group(*FOUR)
-    poll = create_poll(client, trip, question="Mergem la Albertina?", kind="activity", deadline=in_minutes(5))
-    losing = create_poll(client, trip, question="Mergem la Prater?", kind="activity", deadline=in_minutes(5))
-    vote(client, trip, "Bogdan", poll, "Da")
-    vote(client, trip, "Bogdan", losing, "Nu")  # a winning "no" adds nothing
+    poll = create_poll(client, trip, question="Shall we go to Albertina?", kind="activity", deadline=in_minutes(5))
+    losing = create_poll(client, trip, question="Shall we go to Prater?", kind="activity", deadline=in_minutes(5))
+    vote(client, trip, "Bogdan", poll, "Yes")
+    vote(client, trip, "Bogdan", losing, "No")  # a winning "no" adds nothing
 
     with live(client, trip, "Ana") as (ana,):
         tick(client, parse(losing["deadline"]) + timedelta(seconds=1))
         (events,) = events_so_far(client, trip, ana)
-    won = {"type": "poll_closed", "trip_id": trip.trip_id, "poll_id": poll["id"], "winning_option_id": option_id(poll, "Da")}
-    lost = {"type": "poll_closed", "trip_id": trip.trip_id, "poll_id": losing["id"], "winning_option_id": option_id(losing, "Nu")}
+    won = {"type": "poll_closed", "trip_id": trip.trip_id, "poll_id": poll["id"], "winning_option_id": option_id(poll, "Yes")}
+    lost = {"type": "poll_closed", "trip_id": trip.trip_id, "poll_id": losing["id"], "winning_option_id": option_id(losing, "No")}
     updated = {"type": "itinerary_updated", "trip_id": trip.trip_id}
     assert sorted(events, key=str) == sorted([won, lost, updated], key=str)
     assert events.index(updated) == events.index(won) + 1  # after the commit and poll_closed
@@ -623,9 +623,9 @@ def test_a_failing_itinerary_hook_does_not_keep_the_poll_open(client, group, mon
     monkeypatch.setattr(app.poll_jobs, "add_poll_winner", broken)
     trip = group(*FOUR)
     poll = create_poll(client, trip)
-    vote(client, trip, "Bogdan", poll, "Nu")
+    vote(client, trip, "Bogdan", poll, "No")
     assert tick(client, parse(poll["deadline"]) + timedelta(seconds=1)).closed == [poll["id"]]
-    assert read(client, trip, "Ana", poll)["winning_option_id"] == option_id(poll, "Nu")
+    assert read(client, trip, "Ana", poll)["winning_option_id"] == option_id(poll, "No")
 
 
 def test_a_poll_locked_by_a_vote_in_progress_is_closed_on_the_next_tick(client, group):
@@ -648,7 +648,7 @@ def test_overlapping_ticks_close_and_remind_only_once(client, group, winners):
     trip = group(*FOUR)
     closing = create_poll(client, trip, deadline=in_minutes(5))
     reminding = create_poll(client, trip, deadline=in_minutes(8))
-    vote(client, trip, "Bogdan", closing, "Da")
+    vote(client, trip, "Bogdan", closing, "Yes")
     now = parse(closing["deadline"]) + timedelta(seconds=1)  # 5 of the other poll's 8 minutes: reminder 1 due
     state = client.app.state
 
@@ -663,7 +663,7 @@ def test_overlapping_ticks_close_and_remind_only_once(client, group, winners):
         assert (third.closed, third.reminders) == ([], [])
         (events,) = events_so_far(client, trip, cristi)
     assert sorted(event["type"] for event in events) == ["poll_closed", "poll_reminder"]
-    assert winners == [(closing["id"], option_id(closing, "Da"))]
+    assert winners == [(closing["id"], option_id(closing, "Yes"))]
     assert read(client, trip, "Ana", reminding)["reminders_sent"] == 1
 
 
@@ -685,7 +685,7 @@ def test_the_scheduler_closes_polls_by_itself(database_url):
     with TestClient(create_app(settings)) as client:
         headers = {"Authorization": f"Bearer {client.post('/auth/guest', json={'name': 'Ana'}).json()['token']}"}
         trip = client.post(
-            "/trips", json={"name": "Viena", "destination": "Viena", "start_date": "2026-12-19", "end_date": "2026-12-22"}, headers=headers
+            "/trips", json={"name": "Vienna", "destination": "Vienna", "start_date": "2026-12-19", "end_date": "2026-12-22"}, headers=headers
         ).json()
         body = poll_body(is_anonymous=False)
         poll = client.post(f"/trips/{trip['id']}/polls", json=body, headers=headers).json()

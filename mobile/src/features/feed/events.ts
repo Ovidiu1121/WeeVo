@@ -7,7 +7,7 @@ import type { FeedItem } from './feedLogic';
 export function onFeedEvent(event: LiveEvent, { tripId, queryClient, notify }: FeatureEventContext) {
   if (event.trip_id !== tripId) return;
   if (event.type === 'feed_item_added') {
-    notify('Un clip TikTok nou a intrat în feedul grupului.');
+    notify('A new TikTok clip was added to the group feed.');
     return;
   }
   if (event.type === 'feed_reacted') {

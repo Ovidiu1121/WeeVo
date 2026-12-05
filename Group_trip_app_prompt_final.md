@@ -9,7 +9,7 @@ You are my assistant in a hackathon team. This document describes the product, t
 1. Follow the stack, data model and API contracts in this document. Don't invent alternatives without clearly marking them as a proposal.
 2. If a task contradicts this document, tell me before writing any code.
 3. You build the whole project: the React Native app, the FastAPI backend and the AI parts. The team uses one AI (you) for all of it.
-4. Answer in Romanian; code and identifiers in English.
+4. Everything in English: the app's user-facing texts, code, identifiers, comments, docs and tests. No Romanian anywhere in the repo (the currency stays lei/RON, written in English).
 5. Don't change the product, features, stack, data model or API on your own. Suggest improvements only when we ask for them.
 6. Parts marked **Proposal** or **Open decision** have not been voted on by the team yet. If my task depends on one, ask me; don't choose yourself.
 7. Any change to the stack, data model or API is made in this document first, then in code.
@@ -43,18 +43,18 @@ You are my assistant in a hackathon team. This document describes the product, t
 
 ## 2. Problem, pitch, target users
 
-**Pitch:** „Tot ce îi trebuie unui grup ca să plece în vacanță, într-un singur loc, plus lucrurile pe care nimeni nu le spune cu voce tare." ("Everything a group needs to go on vacation, in one place, plus the things nobody says out loud.")
+**Pitch:** "Everything a group needs to go on vacation, in one place, plus the things nobody says out loud."
 
 - The app is a complete group vacation planner: chat, itinerary, expenses, votes, AI suggestions and an inspiration feed.
 - What sets it apart from the rest of the market: the anonymous budget, the anonymous vote, and automatic handling of people who don't respond.
-- **Short version for the feed:** „TikTok-urile pe care le salvați și le uitați devin vacanța voastră." ("The TikToks you save and forget become your vacation.")
+- **Short version for the feed:** "The TikToks you save and forget become your vacation."
 
 **The real problems we solve:**
 
 - **Chat chaos:** decisions get lost in hundreds of messages, and half the group reads nothing.
-- **Money embarrassment:** nobody wants to say „eu nu-mi permit asta" ("I can't afford this") in front of friends.
-- **Embarrassment of being the only one against:** „Nu vreau la muzeul X, dar mi-e rușine să zic." ("I don't want to go to museum X, but I'm ashamed to say so.")
-- **The group that never decides:** votes stay open forever, and the organiser ends up being „ăla enervant" ("the annoying one").
+- **Money embarrassment:** nobody wants to say "I can't afford this" in front of friends.
+- **Embarrassment of being the only one against:** "I don't want to go to museum X, but I'm ashamed to say so."
+- **The group that never decides:** votes stay open forever, and the organiser ends up being "the annoying one".
 - **Scattered ideas:** saved TikToks, links and screenshots in 5 different places.
 - **Expenses:** who paid what and who owes whom, calculated at the end, with arguments.
 
@@ -82,9 +82,9 @@ We have all the base features of the competitors (itinerary, expenses, voting, c
 2. **Anonymous vote:** you can be the only one against without anyone knowing.
 3. **Decisions that close themselves:** a deadline on every vote and 3 automatic reminders; whoever still hasn't voted at the deadline is left out, and only the votes cast count.
 4. **AI that centralises:** it extracts decisions, expenses and tasks from the chat and updates the plan by itself.
-5. **Personalised „Ce ai ratat" ("What you missed"):** a summary just for you, for people who don't read the messages.
+5. **Personalised "What you missed":** a summary just for you, for people who don't read the messages.
 6. **TikToks that become votes:** you share from TikTok, the video appears in a vertical feed, and from there you vote or add it to the itinerary.
-7. **Adapted to Romania:** lei, Revolut, fuel split by kilometre, rovinietă and vignettes, cabins that aren't on Booking.
+7. **Adapted to Romania:** lei, Revolut, fuel split by kilometre, road vignettes, cabins that aren't on Booking.
 
 ## 4. All features (12 modules)
 
@@ -101,9 +101,9 @@ Modules 1–6 are the base that every competitor has. Modules 7–12 are our ext
 | 7 | Anonymous budget | Everyone secretly sets their maximum budget; the AI proposes only options that fit everyone, without revealing who has how much (rules in section 8) | Extra | Yes |
 | 8 | Anonymous vote | The organiser can make any poll anonymous; only totals are visible, not who voted what (rules in section 8) | Extra | Yes |
 | 9 | Non-responders | A deadline on every vote; 3 automatic reminders sent by the app (not by the organiser) to whoever hasn't voted; at the deadline, whoever still hasn't voted is left out and only the votes cast count (per-poll `silence_rule`, default `abstain`, see section 9) | Extra | Yes |
-| 10 | „Ce ai ratat" | Personal summary: decisions made since your last visit, how much you owe, which votes you still have open; plus „ce trebuie să știi mâine" ("what you need to know tomorrow") one day before | Extra | Yes |
-| 11 | TikTok feed | Share from TikTok into the app; the video appears in a vertical feed. On each video: 👍/👎 vote, „Adaugă în itinerariu" ("Add to itinerary"), „Cât costă?" ("How much does it cost?"), „Fă din asta un vot" ("Make this a vote"). Plus a collective feed per destination from all groups (section 10) | Extra | Yes |
-| 12 | Adapted to Romania | Fuel split by car and kilometres, rovinietă and vignettes, cabins and guesthouses that aren't on Booking, lei | Extra | Partial |
+| 10 | "What you missed" | Personal summary: decisions made since your last visit, how much you owe, which votes you still have open; plus "What to know for tomorrow" one day before | Extra | Yes |
+| 11 | TikTok feed | Share from TikTok into the app; the video appears in a vertical feed. On each video: 👍/👎 vote, "Add to itinerary", "How much?", "Make it a vote". Plus a collective feed per destination from all groups (section 10) | Extra | Yes |
+| 12 | Adapted to Romania | Fuel split by car and kilometres, road vignettes, cabins and guesthouses that aren't on Booking, lei | Extra | Partial |
 
 **Ideas kept for later (not built now; roadmap only):**
 
@@ -122,7 +122,7 @@ For the hackathon we build a complete app at a basic level, but we only truly po
 | Priority | What's included | Level of finish |
 |---|---|---|
 | P0 – mandatory | Trip + invitation, anonymous budget, anonymous vote, deadlines + reminders, a simple group chat (the source of the TikTok feed), TikTok feed with voting, itinerary from votes | Works end to end, looks good in the demo |
-| P1 – important | „Ce ai ratat" summary, AI suggestions within the budget, expenses with "who owes whom" | Works, simple UI |
+| P1 – important | "What you missed" summary, AI suggestions within the budget, expenses with "who owes whom" | Works, simple UI |
 | P2 – if time is left | AI decision extraction from the group chat, fuel per kilometre, Revolut link | Simple or a mock-up |
 | After the hackathon | WhatsApp import, availability calendar, YouTube Shorts, documents, other event types, iOS Share Extension | Only in the pitch, as the roadmap |
 
@@ -163,7 +163,7 @@ The TikTok video reaches the app through Share. The backend enriches it with oEm
 | Database and authentication | Team-managed Postgres and our own authentication (**decided by the team**). Authentication = guest sessions: a display name plus a random access token kept in the phone's secure storage; no email, no password | The FastAPI backend controls access; joining takes one tap |
 | Realtime | WebSockets in FastAPI (**decided by the team**) | Chat and live vote updates |
 | Scheduler | APScheduler in the backend | Vote deadlines, reminders, automatic poll closing |
-| AI | LLM through an API, with JSON output: **Gemini 4 Hydrogen** (`gemini-4-hydrogen`, thinking level `low`; decided 2026-12-05) | Extraction, suggestions, summaries |
+| AI | LLM through an API, with JSON output: **Gemini 4 Hydrogen** (`gemini-4-hydrogen`, thinking level `low`; decided 2026-12-05). When it fails or its quota runs out, the next model of `GEMINI_FALLBACK_MODELS` (default `gemini-3.5-flash`), then the rule-based fallback (2026-12-06) | Extraction, suggestions, summaries |
 | Geocoding | OpenStreetMap Nominatim (free) or Google Places | Coordinates for the map from the extracted place name |
 | Push | Expo Notifications / Firebase Cloud Messaging | Reminders and the daily summary |
 | Hosting | The FastAPI backend runs on a team laptop and is exposed to the phones through ngrok (**decided by the team**); a phone on USB reaches it through `adb reverse` | No deploy step; the backend can be debugged directly on the laptop |
@@ -172,8 +172,8 @@ The TikTok video reaches the app through Share. The backend enriches it with oEm
 
 - **Anonymous to the group, not to the server.** The server knows who voted, so it can allow one vote per person and remind those who haven't voted. We say this openly in the app.
 - **At least 3 members for the anonymous budget and the anonymous vote.** With 2 people, anonymity makes no sense.
-- **The group's budget cap is never shown exactly.** Otherwise the lowest budget could be guessed. The app shows only the suggestions that fit and, at most, a rounded range (e.g. „sub 800 lei/persoană", "under 800 lei per person").
-- **People who haven't voted are shown only as a number** („2 oameni n-au votat încă", "2 people haven't voted yet"). The app sends them the reminders.
+- **The group's budget cap is never shown exactly.** Otherwise the lowest budget could be guessed. The app shows only the suggestions that fit and, at most, a rounded range (e.g. "under 800 lei/person").
+- **People who haven't voted are shown only as a number** ("2 people haven't voted yet"). The app sends them the reminders.
 - **Budgets and anonymous votes are private in the API:** no endpoint returns them individually, only as aggregates.
 - **Team decision (2026-12-05).** While an anonymous poll is open, the group sees only how many voted. Per-option totals appear when it closes. Live updates of the budget status carry only counts.
 
@@ -185,7 +185,7 @@ The TikTok video reaches the app through Share. The backend enriches it with oEm
 |---|---|---|
 | `users` | id, name, avatar_url, push_token, token_hash | `token_hash` = SHA-256 of the guest access token; the token itself is never stored |
 | `trips` | id, name, destination, start_date, end_date, currency, invite_code, created_by | currency defaults to RON |
-| `trip_members` | trip_id, user_id, role (owner/member), last_seen_at | last_seen_at feeds „Ce ai ratat" |
+| `trip_members` | trip_id, user_id, role (owner/member), last_seen_at | last_seen_at feeds "What you missed" |
 | `budgets` | trip_id, user_id, max_amount, currency | **Private.** Only the owner sees their own amount |
 | `polls` | id, trip_id, question, kind (destination/dates/stay/activity/other), is_anonymous, deadline, silence_rule (agree/abstain, default abstain), status, created_by, closed_at, winning_option_id, reminders_sent | silence_rule decides what happens to people who don't vote; reminders_sent counts the automatic reminders (at most 3); winning_option_id is fixed when the poll closes |
 | `poll_options` | id, poll_id, label, price_estimate, feed_item_id | an option can come from a TikTok |
@@ -220,7 +220,7 @@ The poll creation request supplies the question, kind, anonymity flag, deadline 
 | POST | `/feed/{id}/to-itinerary` | Turns a video into an itinerary item |
 | GET/POST | `/trips/{id}/itinerary` | Reads or adds to the itinerary |
 | GET/POST | `/trips/{id}/expenses` | Expenses and the "who owes whom" balance |
-| GET | `/trips/{id}/digest` | The „Ce ai ratat" summary for the current user |
+| GET | `/trips/{id}/digest` | The "What you missed" summary for the current user |
 | POST | `/trips/{id}/suggestions` | AI suggestions within the group's budget |
 | WS | `/trips/{id}/live` | Chat and real-time updates |
 
@@ -239,7 +239,7 @@ The poll creation request supplies the question, kind, anonymity flag, deadline 
 | POST | `/polls/{id}/options` | Adds an option (anyone in the trip) |
 | PATCH | `/feed/{id}` | Confirms or corrects what the AI extracted |
 | PATCH/DELETE | `/itinerary/{id}` | Edits, moves or deletes an itinerary item |
-| POST | `/trips/{id}/seen` | Updates your `last_seen_at` (feeds „Ce ai ratat") |
+| POST | `/trips/{id}/seen` | Updates your `last_seen_at` (feeds "What you missed") |
 | GET | `/j/{code}` | Invite web page that opens the app |
 | GET/POST | `/trips/{id}/messages` | Chat history; sends a message (TikTok links in it go to the feed) |
 | DELETE | `/expenses/{id}` | Deletes an expense entered by mistake (the payer or the organiser) |
@@ -262,7 +262,7 @@ Videos can play inside our app, in a vertical feed like TikTok's, but only video
 3. The backend resolves short links and checks the video with `https://www.tiktok.com/oembed?url=<link>` (since 2026 it returns only the video ID).
 4. The AI reads the text of the message that shared the link (no caption is available) and extracts the place, the category and the estimated price, then the place is geocoded.
 5. The feed loads each video in the Embed Player, inside a WebView, one per screen, with vertical swipe.
-6. Our buttons sit on top of the player: anonymous 👍/👎, „Adaugă în itinerariu", „Cât costă?", „Fă din asta un vot".
+6. Our buttons sit on top of the player: anonymous 👍/👎, "Add to itinerary", "How much?", "Make it a vote".
 
 **Keep in mind:**
 
@@ -283,7 +283,7 @@ Videos can play inside our app, in a vertical feed like TikTok's, but only video
 | TikTok extraction | text of the chat message that shared the link + author + trip destination | place_name, category, price_estimate_ron, confidence | LLM, then geocoding |
 | Chat extraction | new messages since the last run | decisions, expenses, tasks, open_questions | LLM proposes; a member confirms before it enters the plan |
 | Suggestions within budget | destination, dates, preferences from feed reactions | list of options with estimated prices | LLM generates; code removes everything above the group's cap |
-| „Ce ai ratat" | all changes since the user's last_seen_at | 3–5 personal lines | LLM writes; the data comes from the database |
+| "What you missed" | all changes since the user's last_seen_at | 3–5 personal lines | LLM writes; the data comes from the database |
 | Deadlines and reminders | polls with a deadline | push notifications, closing the poll | Code only (scheduler), no LLM |
 
 **Rules for anyone writing prompts:**
@@ -291,7 +291,7 @@ Videos can play inside our app, in a vertical feed like TikTok's, but only video
 - An individual budget never goes into a prompt. The model gets at most the group's aggregate cap.
 - The names of anonymous voters never go into any prompt.
 - Every output includes `confidence`. Below 0.6, the app asks for explicit confirmation.
-- **Language:** prompts in English, user-facing texts in Romanian.
+- **Language:** prompts and the AI's output in English, user-facing texts in English.
 
 **Example prompt for TikTok extraction:**
 
@@ -309,16 +309,16 @@ If the caption does not name a specific place, set place_name to null and confid
 
 The demo follows a group of 4 friends going to the Vienna Christmas markets. It runs on 2 phones (the organiser + one member); the other members are simulated.
 
-1. **The hook (15 s):** a screenshot of a WhatsApp group with 200 unread messages. „Cine a organizat o vacanță în grup știe cum arată asta." ("Anyone who has organised a group vacation knows what this looks like.")
-2. **Create and invite (20 s):** the organiser creates „Viena, 19–22 decembrie", and the others join through the link.
-3. **Anonymous budget (40 s):** everyone sets their budget in secret. The screen shows „4/4 bugete setate" ("4/4 budgets set"), and the accommodation suggestions automatically fit everyone. „Nimeni n-a trebuit să spună cât are." ("Nobody had to say how much they have.")
+1. **The hook (15 s):** a screenshot of a WhatsApp group with 200 unread messages. "Anyone who has organised a group vacation knows what this looks like."
+2. **Create and invite (20 s):** the organiser creates "Vienna, 19–22 December", and the others join through the link.
+3. **Anonymous budget (40 s):** everyone sets their budget in secret. The screen shows "4/4 budgets set", and the accommodation suggestions automatically fit everyone. "Nobody had to say how much they have."
 4. **TikTok feed (60 s):**
    - A live share from TikTok into the app; the video appears in the feed with the place extracted by the AI.
-   - Swipe through the collective feed of Christmas markets, 👍/👎, then „Adaugă în itinerariu".
+   - Swipe through the collective feed of Christmas markets, 👍/👎, then "Add to itinerary".
 5. **Anonymous vote with a deadline (40 s):**
-   - „Muzeul X, da sau nu?" ("Museum X, yes or no?"). The result shows only totals.
+   - "Museum X, yes or no?". The result shows only totals.
    - One member hasn't voted, so the app sends them a reminder. At the deadline the vote closes by itself.
-6. **„Ce ai ratat" (30 s):** the member who hasn't opened the app for 3 days gets their personal summary: what was decided, how much they owe, what they still have to vote on.
+6. **"What you missed" (30 s):** the member who hasn't opened the app for 3 days gets their personal summary: what was decided, how much they owe, what they still have to vote on.
 7. **Closing (20 s):** the final day-by-day itinerary and the expenses, then the pitch and the business model.
 
 ## 13. Business model (updated; Proposal)
@@ -349,7 +349,7 @@ The extras that bring users in (anonymous budget, anonymous vote, reminders) sta
 | Collective feed per destination | First 10 | Full | Full |
 | AI suggestions within budget | 3 per trip | Unlimited | Unlimited |
 | AI extraction from chat | No | Yes | Yes |
-| „Ce ai ratat" summary | Weekly | Daily + „ce trebuie să știi mâine" | Same as Premium |
+| "What you missed" summary | Weekly | Daily + "What to know for tomorrow" | Same as Premium |
 | WhatsApp import | No | Yes | Yes |
 | Itinerary export (PDF / offline) | No | Yes | Yes |
 
@@ -357,7 +357,7 @@ The extras that bring users in (anonymous budget, anonymous vote, reminders) sta
 - **The annual pass** is for people who organise often: city breaks, cabins, festivals.
 
 **Rules for paid suggestions:**
-- They are clearly marked „Sponsorizat" ("Sponsored").
+- They are clearly marked "Sponsored".
 - They never go above the group's anonymous budget.
 - They appear as a voting option, not as a decision already made.
 - Individual budgets are never sold or shared with partners.
@@ -371,7 +371,7 @@ The extras that bring users in (anonymous budget, anonymous vote, reminders) sta
 | The TikTok feed in a WebView isn't smooth | The "wow" moment looks weak | Tested on day one; if needed, a thumbnail in the feed and the player opens on tap |
 | Competitors already have the base features | The jury asks "what's new?" | The demo starts with the extras, not with chat and expenses |
 | Too many features for the time we have | Nothing gets finished well | The order P0 → P1 → P2 is followed strictly |
-| The AI extracts wrong places or prices | Wrong data in the plan | One-tap confirmation, confidence shown, price null when unknown |
+| The AI extracts wrong places or prices | Wrong data in the plan | One-tap confirmation; a value the AI doesn't know stays null and is not shown at all (no "unknown" labels; team decision 2026-12-06) |
 | Anonymity is questioned | We lose our main argument | The rules in section 8, explained openly in the app |
 
 ## 15. Open decisions (the team decides; ask me, don't choose yourself)
@@ -383,7 +383,7 @@ The extras that bring users in (anonymous budget, anonymous vote, reminders) sta
 - [x] Which LLM we use: Gemini 4 Hydrogen (`gemini-4-hydrogen`), key in `backend/.env` (2026-12-05). Still open: who pays for the API key
 - [ ] Who has which role
 - [x] Demo destination: the Vienna Christmas markets (dates: proposal 19–22 December)
-- [x] Silence on a vote: 3 automatic reminders, then „se abține" (abstain): only the votes cast count
+- [x] Silence on a vote: 3 automatic reminders, then the member abstains: only the votes cast count
 
 ---
 

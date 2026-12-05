@@ -24,7 +24,7 @@ CENT = Decimal("0.01")
 
 
 def _json_number(value: object) -> object:
-    # Pydantic would also parse strings, and "1.250" (Romanian for 1250 lei) would become 1.25 lei.
+    # Pydantic would also parse strings, and "1.250" (European thousands separator: 1250 lei) would become 1.25 lei.
     if isinstance(value, str):
         raise ValueError("must be a JSON number")
     return value

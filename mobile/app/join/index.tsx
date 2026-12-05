@@ -10,10 +10,10 @@ export default function JoinWithCode() {
 
   return (
     <Screen>
-      <Muted>Scrie codul de 6 caractere primit de la organizator.</Muted>
+      <Muted>Enter the 6-character code you got from the organizer.</Muted>
       <Field
-        label="Codul de invitație"
-        placeholder="ex. DN786B"
+        label="Invite code"
+        placeholder="e.g. DN786B"
         value={code}
         onChangeText={text => setCode(text.toUpperCase())}
         autoCapitalize="characters"
@@ -24,7 +24,7 @@ export default function JoinWithCode() {
         onSubmitEditing={() => typed.length >= 4 && join.mutate(typed)}
       />
       {join.error && <ErrorText>{errorMessage(join.error)}</ErrorText>}
-      <Button title="Intră în excursie" busy={join.isPending} disabled={typed.length < 4} onPress={() => join.mutate(typed)} />
+      <Button title="Join trip" busy={join.isPending} disabled={typed.length < 4} onPress={() => join.mutate(typed)} />
     </Screen>
   );
 }

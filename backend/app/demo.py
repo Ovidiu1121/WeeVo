@@ -5,14 +5,14 @@ Run from backend/ (see DEMO.md at the repo root for the full runbook):
     uv run python -m app.demo join K7M3QX --names "Bogdan,Carla"
     uv run python -m app.demo budgets --amounts 900,1500
     uv run python -m app.demo chat-sample
-    uv run python -m app.demo chat --as Bogdan "Hai la Spittelberg, punch-ul e 6€" --clip 3
+    uv run python -m app.demo chat --as Bogdan "Let's go to Spittelberg, the punch is 6€" --clip 3
     uv run python -m app.demo react                       # every simulated member: 👍 on the newest clip
-    uv run python -m app.demo poll --as Bogdan "Muzeul Albertina, da sau nu?" --options "Da,Nu" --minutes 2
-    uv run python -m app.demo vote --as Carla --option Da          # --poll latest by default
-    uv run python -m app.demo vote-all --option Da
-    uv run python -m app.demo expense --as Bogdan "Cazare" 1200 --split equal
+    uv run python -m app.demo poll --as Bogdan "Albertina Museum, yes or no?" --options "Yes,No" --minutes 2
+    uv run python -m app.demo vote --as Carla --option Yes         # --poll latest by default
+    uv run python -m app.demo vote-all --option Yes
+    uv run python -m app.demo expense --as Bogdan "Accommodation" 1200 --split equal
     uv run python -m app.demo plan --as Carla "Christkindlmarkt am Rathausplatz" --day 2026-12-19 --time 18:00
-    uv run python -m app.demo away --name Dana --days 3   # straight in the database: „Ce ai ratat" on Dana's phone
+    uv run python -m app.demo away --name Dana --days 3   # straight in the database: "What you missed" on Dana's phone
     uv run python -m app.demo digest --as Bogdan --today 2026-12-18
     uv run python -m app.demo status
     uv run python -m app.demo reset-demo --yes            # wipes the database, seeds the collective feed
@@ -44,15 +44,15 @@ DEFAULT_SESSIONS = BACKEND_DIR / ".demo_sessions.json"
 DEFAULT_LINKS = BACKEND_DIR / "seed" / "vienna_links.txt"
 DEFAULT_BASE_URL = "http://127.0.0.1:8000"  # not localhost: on Windows that tries IPv6 first (+2 s per command)
 
-DEMO_TRIP = {"name": "Viena, 19–22 decembrie", "destination": "Viena", "start_date": "2026-12-19", "end_date": "2026-12-22"}
+DEMO_TRIP = {"name": "Vienna, 19–22 Dec", "destination": "Vienna", "start_date": "2026-12-19", "end_date": "2026-12-22"}
 
-# Chat messages for `chat-sample`: realistic Romanian text that names a place and a price, so the AI extraction
-# (or its rules, without Gemini) fills the clip's place and „Cât costă?" live. Each goes with a clip of the
+# Chat messages for `chat-sample`: realistic English text that names a place and a price, so the AI extraction
+# (or its rules, without Gemini) fills the clip's place and "How much?" live. Each goes with a clip of the
 # team's Vienna links, picked by its author's handle (the first video of that author).
 SAMPLE_MESSAGES: tuple[tuple[str, str], ...] = (
-    ("@vienna_visitas", "Hai la Spittelberg vineri seara, punch-ul e 6€ și e mult mai cozy decât în centru"),
-    ("@foodiewien", "Langoș cu usturoi la Naschmarkt, 5€ bucata. Eu acolo mănânc în prima zi 😍"),
-    ("@anthonykatiekay", "Patinoarul de la Rathausplatz arată superb seara, 12€ cu tot cu patine"),
+    ("@vienna_visitas", "Let's go to Spittelberg on Friday evening, the punch is 6€ and it's much cozier than downtown"),
+    ("@foodiewien", "Garlic langos at the Naschmarkt, 5€ each. That is where I am eating on the first day 😍"),
+    ("@anthonykatiekay", "The ice rink at Rathausplatz looks gorgeous in the evening, 12€ including skates"),
 )
 
 
@@ -93,8 +93,8 @@ class State:
     def guest(self, name: str) -> Guest:
         guest = self.find(name)
         if guest is None:
-            known = ", ".join(g.name for g in self.guests) or "niciunul (rulează `join`)"
-            raise DemoError(f"„{name}” nu e un membru simulat. Membri simulați: {known} [unknown simulated member]")
+            known = ", ".join(g.name for g in self.guests) or "none (run `join`)"
+            raise DemoError(f"\"{name}\" is not a simulated member. Simulated members: {known}")
         return guest
 
     def pick(self, names: str | None, *, default_members_only: bool = False) -> list[Guest]:
@@ -107,12 +107,12 @@ class State:
         if not guests:
             guests = in_trip
         if not guests:
-            raise DemoError("Niciun membru simulat încă: rulează mai întâi `join <COD> --names ...` [run `join` first]")
+            raise DemoError("No simulated members yet: run `join <CODE> --names ...` first")
         return guests
 
     def require_trip(self) -> int:
         if self.trip_id is None:
-            raise DemoError("Nicio excursie încă: rulează mai întâi `join <COD> --names ...` [run `join` first]")
+            raise DemoError("No trip yet: run `join <CODE> --names ...` first")
         return self.trip_id
 
 
@@ -123,10 +123,10 @@ def parse_names(text: str) -> list[str]:
     """ "Bogdan, Carla" → ["Bogdan", "Carla"]. Duplicates (ignoring case and diacritics) are an error."""
     names = [name.strip() for name in text.split(",") if name.strip()]
     if not names:
-        raise DemoError("Lista de nume e goală [empty name list]")
+        raise DemoError("The name list is empty")
     keys = [name_key(name) for name in names]
     if len(set(keys)) != len(keys):
-        raise DemoError(f"Nume repetat în „{text}” [duplicate name]")
+        raise DemoError(f"Duplicate name in \"{text}\"")
     return names
 
 
@@ -134,16 +134,16 @@ _THOUSANDS = re.compile(r"\d{1,3}(?:\.\d{3})+")
 
 
 def parse_amount(text: str) -> float:
-    """Lei as people type them: "900", "1500", "1.500" (Romanian thousands), "12,50" or "12.50"."""
+    """Lei as people type them: "900", "1500", "1.500" (thousands separated by dots), "12,50" or "12.50"."""
     raw = text.strip().lower().removesuffix("lei").removesuffix("ron").strip()
     if _THOUSANDS.fullmatch(raw):
         raw = raw.replace(".", "")
     try:
         amount = float(raw.replace(",", "."))
     except ValueError:
-        raise DemoError(f"„{text}” nu e o sumă [not an amount]") from None
+        raise DemoError(f"\"{text}\" is not an amount") from None
     if not 0 < amount <= 1_000_000:
-        raise DemoError(f"„{text}”: suma trebuie să fie între 0 și 1.000.000 [amount out of range]")
+        raise DemoError(f"\"{text}\": the amount must be between 0 and 1,000,000")
     return amount
 
 
@@ -151,21 +151,21 @@ def parse_amounts(text: str) -> list[float]:
     """ "900,1500" → [900.0, 1500.0] (a comma separates amounts here)."""
     parts = [part for part in text.split(",") if part.strip()]
     if not parts:
-        raise DemoError("Lista de sume e goală [empty amount list]")
+        raise DemoError("The amount list is empty")
     return [parse_amount(part) for part in parts]
 
 
 REACTIONS = {
-    "up": 1, "like": 1, "da": 1, "1": 1, "+1": 1, "👍": 1,
-    "down": -1, "dislike": -1, "nu": -1, "-1": -1, "👎": -1,
-    "none": 0, "0": 0, "remove": 0, "sterge": 0,
+    "up": 1, "like": 1, "yes": 1, "1": 1, "+1": 1, "👍": 1,
+    "down": -1, "dislike": -1, "no": -1, "-1": -1, "👎": -1,
+    "none": 0, "0": 0, "remove": 0,
 }  # fmt: skip
 
 
 def parse_reaction(text: str) -> int:
     value = REACTIONS.get(name_key(text))
     if value is None:
-        raise DemoError(f"Reacție necunoscută „{text}”: folosește up, down sau none [unknown reaction]")
+        raise DemoError(f"Unknown reaction \"{text}\": use up, down or none")
     return value
 
 
@@ -174,13 +174,13 @@ def select_poll(polls: list[dict], which: str) -> dict:
     if which == "latest":
         open_polls = [poll for poll in polls if poll["status"] == "open"]
         if not open_polls:
-            raise DemoError("Niciun vot deschis în excursie [no open poll]")
+            raise DemoError("No open poll in the trip")
         return max(open_polls, key=lambda poll: (poll["created_at"], poll["id"]))
     if not which.isdigit():
-        raise DemoError(f"--poll „{which}”: folosește latest sau id-ul votului [use latest or a poll id]")
+        raise DemoError(f"--poll \"{which}\": use latest or a poll id")
     poll = next((poll for poll in polls if poll["id"] == int(which)), None)
     if poll is None:
-        raise DemoError(f"Votul {which} nu e în excursie [poll not found]")
+        raise DemoError(f"Poll {which} is not in the trip")
     return poll
 
 
@@ -189,21 +189,20 @@ def select_option(poll: dict, wanted: str) -> dict:
     for option in poll["options"]:
         if name_key(option["label"]) == name_key(wanted) or str(option["id"]) == wanted.strip():
             return option
-    labels = ", ".join(f"„{option['label']}”" for option in poll["options"])
-    raise DemoError(f"Opțiunea „{wanted}” nu există în „{poll['question']}”. Opțiuni: {labels} [no such option]")
+    labels = ", ".join(f"\"{option['label']}\"" for option in poll["options"])
+    raise DemoError(f"No option \"{wanted}\" in \"{poll['question']}\". Options: {labels}")
 
 
 def select_feed_item(items: list[dict], which: str) -> dict:
     if not items:
         raise DemoError(
-            "Feed-ul e gol încă. Clipurile din chat apar după câteva secunde: încearcă din nou "
-            "[feed empty; clips from the chat take a few seconds]"
+            "The feed is still empty. Clips from the chat take a few seconds to show up: try again"
         )
     if which == "latest":
         return items[0]  # the API returns newest first
     item = next((item for item in items if str(item["id"]) == which.strip()), None)
     if item is None:
-        raise DemoError(f"Clipul {which} nu e în feed [clip not in the feed]")
+        raise DemoError(f"Clip {which} is not in the feed")
     return item
 
 
@@ -240,12 +239,12 @@ def video_by_author(videos: list[DemoVideo], author: str, used: set[str]) -> Dem
     for video in videos:  # the author isn't in the list (anymore): any clip not used yet
         if video.url not in used:
             return video
-    raise DemoError("Nu mai sunt clipuri în seed/vienna_links.txt [no clips left]")
+    raise DemoError("No clips left in seed/vienna_links.txt")
 
 
 def clip_link(videos: list[DemoVideo], number: int, short: bool) -> str:
     if not 1 <= number <= len(videos):
-        raise DemoError(f"--clip între 1 și {len(videos)} [clip number out of range]")
+        raise DemoError(f"--clip must be between 1 and {len(videos)}")
     video = videos[number - 1]
     return video.short if short else video.url
 
@@ -299,7 +298,7 @@ def cmd_new_trip(ctx: Context) -> None:
     trip = ctx.api.create_trip(owner.token, body)
     owner.role, owner.trip_id = "owner", trip["id"]
     _remember_trip(ctx, trip)
-    ctx.out(f"[ok] {owner.name} a creat „{trip['name']}” (excursia {trip['id']}). Cod de invitație: {trip['invite_code']}")
+    ctx.out(f"[ok] {owner.name} created \"{trip['name']}\" (trip {trip['id']}). Invite code: {trip['invite_code']}")
 
 
 def cmd_join(ctx: Context) -> None:
@@ -310,10 +309,10 @@ def cmd_join(ctx: Context) -> None:
         trip = ctx.api.join(guest.token, code)
         guest.role, guest.trip_id = ("owner" if trip["role"] == "owner" else "member"), trip["id"]
         _remember_trip(ctx, trip)
-        ctx.out(f"[ok] {guest.name} a intrat în „{trip['name']}” ({trip['member_count']} membri) [joined]")
+        ctx.out(f"[ok] {guest.name} joined \"{trip['name']}\" ({trip['member_count']} members)")
     assert trip is not None
     members = ", ".join(member["name"] for member in trip["members"])
-    ctx.out(f"     Excursia {trip['id']}, membri: {members}")
+    ctx.out(f"     Trip {trip['id']}, members: {members}")
 
 
 def cmd_budgets(ctx: Context) -> None:
@@ -323,19 +322,19 @@ def cmd_budgets(ctx: Context) -> None:
     if len(amounts) != len(guests):
         names = ", ".join(guest.name for guest in guests)
         raise DemoError(
-            f"{len(amounts)} sume pentru {len(guests)} membri simulați ({names}); dă câte una de fiecare sau "
-            f"alege-i cu --as [one amount per simulated member]"
+            f"{len(amounts)} amounts for {len(guests)} simulated members ({names}): give one per member or "
+            f"pick them with --as"
         )
     for guest, amount in zip(guests, amounts):
         ctx.api.set_budget(guest.token, trip_id, amount)
-        ctx.out(f"[ok] {guest.name} și-a setat bugetul în secret [budget set]")
+        ctx.out(f"[ok] {guest.name} set their budget in secret")
     status = ctx.api.budget_status(guests[0].token, trip_id)
-    ctx.out(f"     {status['set_count']}/{status['member_count']} bugete setate" + _range_text(status))
+    ctx.out(f"     {status['set_count']}/{status['member_count']} budgets set" + _range_text(status))
 
 
 def _range_text(status: dict) -> str:
     budget_range = status.get("range")
-    return f"; grupul: {budget_range['label']}" if budget_range else f" (intervalul apare de la {status['min_group']})"
+    return f"; group: {budget_range['label']}" if budget_range else f" (the range appears from {status['min_group']} members)"
 
 
 def _post(ctx: Context, guest: Guest, trip_id: int, text: str) -> None:
@@ -351,7 +350,7 @@ def cmd_chat(ctx: Context) -> None:
         text = f"{text} {clip_link(demo_videos(ctx.args.links), ctx.args.clip, ctx.args.short_links)}"
     _post(ctx, guest, trip_id, text)
     if "tiktok.com" in text:
-        ctx.out("     Clipul apare în feed în câteva secunde (AI-ul citește textul) [clip reaches the feed shortly]")
+        ctx.out("     The clip reaches the feed in a few seconds (the AI reads the text)")
 
 
 def cmd_chat_sample(ctx: Context) -> None:
@@ -364,14 +363,14 @@ def cmd_chat_sample(ctx: Context) -> None:
         video = video_by_author(videos, author, used)
         used.add(video.url)
         _post(ctx, senders[index % len(senders)], trip_id, f"{text} {video.short if ctx.args.short_links else video.url}")
-    ctx.out("     Clipurile apar în feed-ul grupului în câteva secunde, cu locul și prețul extrase [clips reach the feed]")
+    ctx.out("     The clips reach the group feed in a few seconds, with place and price extracted")
 
 
 def cmd_poll(ctx: Context) -> None:
     trip_id = ctx.state.require_trip()
     guest = ctx.state.guest(ctx.args.as_)
     if ctx.args.minutes < 1:
-        raise DemoError("--minutes cel puțin 1 [at least 1 minute]")
+        raise DemoError("--minutes must be at least 1")
     deadline = datetime.now(UTC) + timedelta(minutes=ctx.args.minutes, seconds=5)  # 5 s for the request itself
     body = {
         "question": ctx.args.question,
@@ -381,9 +380,9 @@ def cmd_poll(ctx: Context) -> None:
         "options": [{"label": label} for label in parse_names(ctx.args.options)],
     }
     poll = ctx.api.create_poll(guest.token, trip_id, body)
-    kind = "anonim" if poll["is_anonymous"] else "cu nume"
-    ctx.out(f"[ok] {guest.name} a pornit votul {poll['id']} „{poll['question']}” ({kind}), se închide în {ctx.args.minutes:g} min")
-    ctx.out(f"     Opțiuni: {', '.join(option['label'] for option in poll['options'])}")
+    kind = "anonymous" if poll["is_anonymous"] else "named"
+    ctx.out(f"[ok] {guest.name} started poll {poll['id']} \"{poll['question']}\" ({kind}), closes in {ctx.args.minutes:g} min")
+    ctx.out(f"     Options: {', '.join(option['label'] for option in poll['options'])}")
 
 
 def _vote(ctx: Context, guests: list[Guest]) -> None:
@@ -393,8 +392,8 @@ def _vote(ctx: Context, guests: list[Guest]) -> None:
     result = poll
     for guest in guests:
         result = ctx.api.vote(guest.token, poll["id"], option["id"])
-        ctx.out(f"[ok] {guest.name} a votat „{option['label']}” la „{poll['question']}” [voted]")
-    ctx.out(f"     {result['voted_count']}/{result['members']} au votat; {result['not_voted_count']} încă nu")
+        ctx.out(f"[ok] {guest.name} voted \"{option['label']}\" on \"{poll['question']}\"")
+    ctx.out(f"     {result['voted_count']}/{result['members']} voted; {result['not_voted_count']} haven't yet")
 
 
 def cmd_vote(ctx: Context) -> None:
@@ -405,7 +404,7 @@ def cmd_vote_all(ctx: Context) -> None:
     skip = {name_key(name) for name in parse_names(ctx.args.except_)} if ctx.args.except_ else set()
     guests = [guest for guest in ctx.state.pick(None) if name_key(guest.name) not in skip]
     if not guests:
-        raise DemoError("Nu a rămas niciun membru simulat care să voteze [nobody left to vote]")
+        raise DemoError("No simulated member left to vote")
     _vote(ctx, guests)
 
 
@@ -414,14 +413,14 @@ def cmd_react(ctx: Context) -> None:
     guests = ctx.state.pick(ctx.args.as_)
     value = parse_reaction(ctx.args.value)
     item = select_feed_item(ctx.api.feed(guests[0].token, trip_id, ctx.args.scope), ctx.args.item)
-    label = item["place_name"] or item["author"] or f"clipul {item['id']}"
+    label = item["place_name"] or item["author"] or f"clip {item['id']}"
     result = None
     for guest in guests:
         result = ctx.api.react(guest.token, item["id"], value)
-        word = {1: "👍", -1: "👎", 0: "fără reacție"}[value]
-        ctx.out(f"[ok] {guest.name}: {word} la „{label}” [reacted]")
+        word = {1: "👍", -1: "👎", 0: "no reaction"}[value]
+        ctx.out(f"[ok] {guest.name}: {word} on \"{label}\"")
     assert result is not None
-    ctx.out(f"     Total: {result['likes']} 👍, {result['dislikes']} 👎 (anonim, doar totalurile)")
+    ctx.out(f"     Total: {result['likes']} 👍, {result['dislikes']} 👎 (anonymous, totals only)")
 
 
 def cmd_expense(ctx: Context) -> None:
@@ -432,8 +431,8 @@ def cmd_expense(ctx: Context) -> None:
     expense = ctx.api.add_expense(guest.token, trip_id, body)
     shares = len(expense["shares"])
     ctx.out(
-        f"[ok] {guest.name} a plătit „{expense['description']}”: {expense['amount']:g} {expense['currency']}"
-        f" = {expense['amount_ron']:g} lei, împărțit egal la {shares} [expense added]"
+        f"[ok] {guest.name} paid for \"{expense['description']}\": {expense['amount']:g} {expense['currency']}"
+        f" = {expense['amount_ron']:g} lei, split equally between {shares}"
     )
 
 
@@ -442,17 +441,17 @@ def cmd_plan(ctx: Context) -> None:
     guest = ctx.state.guest(ctx.args.as_)
     body = {"title": ctx.args.title, "day": ctx.args.day, "start_time": ctx.args.time, "place_name": ctx.args.place}
     item = ctx.api.add_itinerary_item(guest.token, trip_id, {key: value for key, value in body.items() if value})
-    when = " ".join(part for part in (item["day"], item["start_time"]) if part) or "de programat"
-    ctx.out(f"[ok] {guest.name} a pus în itinerariu „{item['title']}” ({when}) [itinerary item added]")
+    when = " ".join(part for part in (item["day"], item["start_time"]) if part) or "to schedule"
+    ctx.out(f"[ok] {guest.name} added \"{item['title']}\" to the itinerary ({when})")
 
 
 def cmd_digest(ctx: Context) -> None:
     trip_id = ctx.state.require_trip()
     guest = ctx.state.guest(ctx.args.as_)
     digest = ctx.api.digest(guest.token, trip_id, ctx.args.today)
-    ctx.out(f"„Ce ai ratat” pentru {guest.name} (din {digest['since']}, {digest['generated_by']}):")
+    ctx.out(f"\"What you missed\" for {guest.name} (since {digest['since']}, {digest['generated_by']}):")
     if not digest["has_news"]:
-        ctx.out("     nimic nou [no news]")
+        ctx.out("     nothing new")
     for line in digest["lines"]:
         ctx.out(f"   - {line}")
 
@@ -461,30 +460,33 @@ def cmd_status(ctx: Context) -> None:
     trip_id = ctx.state.require_trip()
     viewer = ctx.state.pick(None)[0]
     trip = ctx.api.trip(viewer.token, trip_id)
-    ctx.out(f"Excursia {trip['id']} „{trip['name']}”, cod {trip['invite_code']}, backend {ctx.args.base_url}")
-    ctx.out(f"  Membri ({trip['member_count']}): {', '.join(m['name'] + (' (org.)' if m['role'] == 'owner' else '') for m in trip['members'])}")
-    ctx.out(f"  Simulați: {', '.join(guest.name for guest in ctx.state.guests)}")
+    ctx.out(f"Trip {trip['id']} \"{trip['name']}\", code {trip['invite_code']}, backend {ctx.args.base_url}")
+    ctx.out(f"  Members ({trip['member_count']}): {', '.join(m['name'] + (' (organizer)' if m['role'] == 'owner' else '') for m in trip['members'])}")
+    ctx.out(f"  Simulated: {', '.join(guest.name for guest in ctx.state.guests)}")
     try:
         status = ctx.api.budget_status(viewer.token, trip_id)
-        ctx.out(f"  Bugete: {status['set_count']}/{status['member_count']} setate{_range_text(status)}")
+        ctx.out(f"  Budgets: {status['set_count']}/{status['member_count']} set{_range_text(status)}")
     except DemoError as error:
-        ctx.out(f"  Bugete: {error}")
+        ctx.out(f"  Budgets: {error}")
     for poll in ctx.api.polls(viewer.token, trip_id):
-        ctx.out(f"  Vot {poll['id']} „{poll['question']}”: {poll['status']}, {poll['voted_count']}/{poll['members']} au votat")
+        ctx.out(f"  Poll {poll['id']} \"{poll['question']}\": {poll['status']}, {poll['voted_count']}/{poll['members']} voted")
     feed = ctx.api.feed(viewer.token, trip_id)
     collective = ctx.api.feed(viewer.token, trip_id, "collective")
-    ctx.out(f"  Feed: {len(feed)} clipuri ale grupului, {len(collective)} în „Toată lumea”")
+    ctx.out(f"  Feed: {len(feed)} group clips, {len(collective)} in \"Everyone\"")
     for item in feed:
-        price = f"{item['price_estimate']:g} lei" if item["price_estimate"] is not None else "preț necunoscut"
-        confidence = "AI încă lucrează" if item["confidence"] is None else f"încredere {item['confidence']:.2f}"
-        ctx.out(f"    - {item['place_name'] or '(fără loc)'}, {price}, {confidence}, {item['likes']} 👍 [{item['author']}]")
+        parts = [item["place_name"]] if item["place_name"] else []
+        if item["price_estimate"] is not None:
+            parts.append(f"{item['price_estimate']:g} lei")
+        parts.append(f"{item['likes']} 👍")
+        author = f" [{item['author']}]" if item["author"] else ""
+        ctx.out(f"    - {', '.join(parts)}{author}")
 
 
 def cmd_clips(ctx: Context) -> None:
     videos = demo_videos(ctx.args.links)
-    ctx.out(f"Clipurile video din {ctx.args.links.name} (numărul merge la `chat --clip N`):")
+    ctx.out(f"Video clips in {ctx.args.links.name} (the number goes to `chat --clip N`):")
     for number, video in enumerate(videos, start=1):
-        ctx.out(f"  {number:2}. {video.author or '?':<24} {video.url}")
+        ctx.out(f"  {number:2}. {video.author or '':<24} {video.url}")
 
 
 def cmd_away(ctx: Context) -> None:
@@ -492,11 +494,11 @@ def cmd_away(ctx: Context) -> None:
     run_db = ctx.run_db or database_runner(ctx.args.database_url or _settings().database_url)
     result = run_db(lambda session: mark_away(session, trip_id, ctx.args.name, ctx.args.days))
     local = result.last_seen_at.astimezone().strftime("%d.%m %H:%M")
-    ctx.out(f"[ok] {result.name} „n-a mai deschis aplicația” din {local} ({ctx.args.days:g} zile) [last_seen_at moved back]")
+    ctx.out(f"[ok] {result.name} \"hasn't opened the app\" since {local} ({ctx.args.days:g} days)")
     if result.joins_moved:
-        ctx.out(f"     {result.joins_moved} intrări în excursie mutate înainte de atunci, ca să nu apară ca noutăți")
-    ctx.out(f"     Pe telefonul lui {result.name}: înapoi la „Excursiile mele”, apoi deschide excursia (sau reîncarcă "
-            "aplicația) ca să apară „Ce ai ratat”. Nu apăsa „Am înțeles” înainte.")  # fmt: skip
+        ctx.out(f"     {result.joins_moved} trip joins moved to before then, so they don't show up as news")
+    ctx.out(f"     On {result.name}'s phone: go back to \"My trips\", then open the trip (or reload the app) "
+            "to see \"What you missed\". Don't tap \"Got it\" before.")  # fmt: skip
 
 
 def _settings():
@@ -514,20 +516,19 @@ def cmd_reset_demo(ctx: Context) -> None:
     database = database_name(settings.database_url)
     if not ctx.args.yes:
         raise DemoError(
-            f"reset-demo șterge TOATE datele din baza „{database}”. Rulează din nou cu --yes "
-            "[wipes the whole database: add --yes]"
+            f"reset-demo wipes ALL the data in the database \"{database}\". Run it again with --yes"
         )
     report = asyncio.run(reset_and_seed(settings, ctx.args.links, ctx.args.destination))
-    ctx.out(f"[ok] Baza „{database}” a fost golită și recreată [database reset]")
+    ctx.out(f"[ok] Database \"{database}\" wiped and recreated")
     ctx.out(
-        f"[ok] Feed-ul colectiv „{ctx.args.destination}”: {len(report.added)} clipuri adăugate, "
-        f"{len(report.skipped)} sărite (slideshow-uri foto) [collective feed seeded]"
+        f"[ok] Collective feed \"{ctx.args.destination}\": {len(report.added)} clips added, "
+        f"{len(report.skipped)} skipped (photo slideshows)"
     )
     if ctx.sessions.exists():
         ctx.sessions.unlink()
-        ctx.out(f"[ok] Sesiunile simulate șterse ({ctx.sessions.name}): după reset nu mai sunt valabile")
-    ctx.out("     Pe telefoane aplicația se întoarce la ecranul cu numele. Repornește backend-ul (uvicorn), ca telefoanele")
-    ctx.out("     să nu rămână conectate la excursiile vechi (id-urile încep iar de la 1) [restart the backend]")
+        ctx.out(f"[ok] Simulated sessions deleted ({ctx.sessions.name}): they are not valid after a reset")
+    ctx.out("     On the phones the app goes back to the name screen. Restart the backend (uvicorn), so the phones")
+    ctx.out("     don't stay connected to the old trips (ids start again from 1)")
 
 
 COMMANDS: dict[str, Callable[[Context], None]] = {
@@ -569,7 +570,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = command("new-trip", "rehearsal without phones: a simulated organiser creates the demo trip")
     p.add_argument("--as", dest="as_", required=True, metavar="NAME")
-    p.add_argument("--name", help=f"default „{DEMO_TRIP['name']}”")
+    p.add_argument("--name", help=f"default \"{DEMO_TRIP['name']}\"")
     p.add_argument("--destination")
     p.add_argument("--start", help="YYYY-MM-DD")
     p.add_argument("--end", help="YYYY-MM-DD")
@@ -589,7 +590,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--short-links", action="store_true", help="send vm.tiktok.com links (needs internet on the server)")
     p.add_argument("--links", type=Path, default=DEFAULT_LINKS)
 
-    p = command("chat-sample", "2-3 Romanian messages with a TikTok link, a place and a price")
+    p = command("chat-sample", "2-3 messages with a TikTok link, a place and a price")
     p.add_argument("--count", type=int, default=len(SAMPLE_MESSAGES))
     p.add_argument("--as", dest="as_", metavar="NAMES", help="senders, in turn (default: the simulated members)")
     p.add_argument("--short-links", action="store_true", help="send vm.tiktok.com links (needs internet on the server)")
@@ -598,7 +599,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = command("poll", "start a poll as a simulated member")
     p.add_argument("--as", dest="as_", required=True, metavar="NAME")
     p.add_argument("question")
-    p.add_argument("--options", default="Da,Nu", help='comma separated (default "Da,Nu")')
+    p.add_argument("--options", default="Yes,No", help='comma separated (default "Yes,No")')
     p.add_argument("--minutes", type=float, default=2.0, help="deadline in minutes (default 2, at least 1)")
     p.add_argument("--kind", default="activity", choices=["destination", "dates", "stay", "activity", "other"])
     p.add_argument("--anonymous", action=argparse.BooleanOptionalAction, default=True, help="default: anonymous")
@@ -610,7 +611,7 @@ def build_parser() -> argparse.ArgumentParser:
         else:
             p.add_argument("--except", dest="except_", metavar="NAMES", help="simulated members who don't vote")
         p.add_argument("--poll", default="latest", help="latest (the newest open poll) or a poll id")
-        p.add_argument("--option", required=True, help="the option's label (e.g. Da) or id")
+        p.add_argument("--option", required=True, help="the option's label (e.g. Yes) or id")
 
     p = command("react", "👍/👎 on a clip of the feed (anonymous)")
     p.add_argument("--as", dest="as_", metavar="NAMES", help="default: every simulated member")
@@ -625,14 +626,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--currency", default="RON", choices=["RON", "EUR"])
     p.add_argument("--split", default="equal", choices=["equal"], help="equal between every member")
 
-    p = command("plan", "add an item to the itinerary (e.g. on the first day, for „Mâine”)")
+    p = command("plan", "add an item to the itinerary (e.g. on the first day, for the Tomorrow view)")
     p.add_argument("--as", dest="as_", required=True, metavar="NAME")
     p.add_argument("title")
-    p.add_argument("--day", help="YYYY-MM-DD (default: „De programat”)")
+    p.add_argument("--day", help="YYYY-MM-DD (default: to schedule)")
     p.add_argument("--time", help="HH:MM")
     p.add_argument("--place")
 
-    p = command("digest", "print „Ce ai ratat” as a simulated member sees it")
+    p = command("digest", "print What you missed as a simulated member sees it")
     p.add_argument("--as", dest="as_", required=True, metavar="NAME")
     p.add_argument("--today", help="pretend today is YYYY-MM-DD (like EXPO_PUBLIC_DEMO_TODAY)")
 
@@ -651,7 +652,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--yes", action="store_true", help="really wipe every table")
     p.add_argument("--offline", action="store_true", help="seed without internet (no AI, no geocoding)")
     p.add_argument("--links", type=Path, default=DEFAULT_LINKS)
-    p.add_argument("--destination", default="Viena")
+    p.add_argument("--destination", default="Vienna")
     p.add_argument("--database-url", help="default: DATABASE_URL from backend/.env")
     return parser
 
@@ -673,10 +674,10 @@ def main(
         COMMANDS[args.command](ctx)
         return 0
     except DemoError as error:
-        out(f"[eroare] {error}")
+        out(f"[error] {error}")
         return 1
     except json.JSONDecodeError as error:
-        out(f"[eroare] {args.sessions} nu e JSON valid ({error}); șterge-l și rulează din nou `join`")
+        out(f"[error] {args.sessions} is not valid JSON ({error}); delete it and run `join` again")
         return 1
     finally:
         if own_http:
@@ -685,6 +686,6 @@ def main(
 
 if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):
-        # Diacritics and 👍 on any console; piped to a file, UTF-8.
+        # 👍 on any console; piped to a file, UTF-8.
         sys.stdout.reconfigure(encoding="utf-8" if not sys.stdout.isatty() else None, errors="replace")
     sys.exit(main())

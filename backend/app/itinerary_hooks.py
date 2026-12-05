@@ -13,23 +13,26 @@ from .models import FeedItem, ItineraryItem, Poll, PollOption
 # Only these polls decide something that belongs in the day-by-day plan.
 ITINERARY_KINDS = {"activity", "stay"}
 # Winning labels that only say "yes": the plan takes its title from the question instead.
-YES_LABELS = {"da", "yes", "sigur", "da mergem", "sigur că da"}
-# „Mergem la Muzeul Albertina?" → „Muzeul Albertina". The longest prefix comes first.
-QUESTION_PREFIXES = ("mergem la ", "mergem ", "vrem la ")
-# „Muzeul Albertina, da sau nu?" (the demo's question, brief §12) → „Muzeul Albertina".
-YES_OR_NO_SUFFIX = re.compile(r"[\s,]*\bda sau nu$", re.IGNORECASE)
+YES_LABELS = {"yes", "yeah", "yep", "sure", "sure thing", "of course", "lets go"}
+# "Shall we go to the Albertina Museum?" → "Albertina Museum". The longest prefix comes first.
+QUESTION_PREFIXES = (
+    "shall we go to the ", "shall we go to ", "should we go to the ", "should we go to ",
+    "lets go to the ", "lets go to ", "let's go to the ", "let's go to ", "we want to go to the ", "we want to go to ",
+)
+# "Albertina Museum, yes or no?" (the demo's question, brief §12) → "Albertina Museum".
+YES_OR_NO_SUFFIX = re.compile(r"[\s,]*\byes or no$", re.IGNORECASE)
 TITLE_MAX = 160  # itinerary_items.title
 
 
 def _words(label: str) -> list[str]:
-    """Lowercase words, without punctuation: " Nu, mersi! " → ["nu", "mersi"]."""
+    """Lowercase words, without punctuation: " No, thanks! " → ["no", "thanks"]."""
     return re.findall(r"\w+", label.casefold())
 
 
 def _is_no(label: str) -> bool:
-    """„Nu", „No", „Nu mergem", „nu, mersi"...: a winning "no" adds nothing."""
+    """"No", "Nope", "No thanks"...: a winning "no" adds nothing."""
     words = _words(label)
-    return words == ["no"] or words[:1] == ["nu"]
+    return words[:1] in (["no"], ["nope"], ["nah"])
 
 
 def _is_yes(label: str) -> bool:
@@ -57,7 +60,7 @@ async def add_poll_winner(session: AsyncSession, poll: Poll, option: PollOption)
 
     Only activity and stay polls count, and a "no" winner adds nothing. The title is the place of the
     option's clip, else the question for a plain "yes", else the option's label. The item starts in
-    „De programat" (no day) with the clip's place and coordinates and the option's price (else the clip's).
+    "To schedule" (no day) with the clip's place and coordinates and the option's price (else the clip's).
     """
     if poll.kind not in ITINERARY_KINDS or _is_no(option.label):
         return None

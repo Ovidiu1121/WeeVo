@@ -21,15 +21,15 @@ export default function JoinFromLink() {
   if (!join.isError) {
     return (
       <Screen>
-        <Muted>Intri în excursie…</Muted>
+        <Muted>Joining the trip…</Muted>
       </Screen>
     );
   }
   return (
     <Screen>
       <ErrorText>{errorMessage(join.error)}</ErrorText>
-      <Button title="Încearcă din nou" onPress={() => mutate(code)} />
-      <Button title="Înapoi la excursii" variant="secondary" onPress={() => router.replace('/')} />
+      <Button title="Try again" onPress={() => mutate(code)} />
+      <Button title="Back to trips" variant="secondary" onPress={() => router.replace('/')} />
     </Screen>
   );
 }

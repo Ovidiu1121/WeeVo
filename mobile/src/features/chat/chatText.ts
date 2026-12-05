@@ -71,9 +71,9 @@ export function chatRows(messages: ChatMessage[], myId: number): ChatRow[] {
   });
 }
 
-/** Last-message line of the trip screen card: "Tu: …" or "Ana: …", shortened to one line. */
+/** Last-message line of the trip screen card: "You: …" or "Ana: …", shortened to one line. */
 export function previewText(message: ChatMessage, myId: number, max = 80): string {
-  const who = message.user.id === myId ? 'Tu' : message.user.name;
+  const who = message.user.id === myId ? 'You' : message.user.name;
   const text = message.text.replace(/\s+/g, ' ').trim();
   const short = text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
   return `${who}: ${short}`;

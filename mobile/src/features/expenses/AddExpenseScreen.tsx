@@ -25,8 +25,8 @@ export function AddExpenseScreen({ tripId }: { tripId: number }) {
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: 'Cheltuială nouă' }} />
-      {trip.isPending && <Muted>Se încarcă…</Muted>}
+      <Stack.Screen options={{ title: 'New expense' }} />
+      {trip.isPending && <Muted>Loading…</Muted>}
       {trip.isError && <ErrorText>{errorMessage(trip.error)}</ErrorText>}
       {trip.data && myId !== undefined && <ExpenseForm tripId={tripId} members={trip.data.members} myId={myId} />}
     </Screen>
@@ -54,7 +54,7 @@ function ExpenseForm({ tripId, members, myId }: { tripId: number; members: Membe
   });
 
   const totalCents = parseAmount(amountText);
-  const name = (member: Member) => (member.id === myId ? 'Eu' : member.name);
+  const name = (member: Member) => (member.id === myId ? 'Me' : member.name);
   const edited = () => {
     setFormError(null);
     save.reset();
@@ -79,14 +79,14 @@ function ExpenseForm({ tripId, members, myId }: { tripId: number; members: Membe
   } else if (split === 'custom') {
     const remaining = totalCents === null ? null : remainingCents(totalCents, Object.values(shareTexts));
     splitHint =
-      totalCents === null ? 'Scrie întâi suma totală.' : remaining === null ? 'Verifică sumele scrise mai jos.' : remainingLabel(remaining, currency);
+      totalCents === null ? 'Enter the total amount first.' : remaining === null ? 'Check the amounts entered below.' : remainingLabel(remaining, currency);
   }
 
   return (
     <View style={styles.form}>
       <Field
-        label="Pe ce s-au dat banii"
-        placeholder="Cină la Figlmüller"
+        label="What was it for"
+        placeholder="Dinner at Figlmuller"
         value={description}
         maxLength={200}
         onChangeText={text => {
@@ -95,8 +95,8 @@ function ExpenseForm({ tripId, members, myId }: { tripId: number; members: Membe
         }}
       />
       <Field
-        label="Suma"
-        placeholder="120,50"
+        label="Amount"
+        placeholder="120.50"
         inputMode="decimal"
         value={amountText}
         onChangeText={text => {
@@ -104,7 +104,7 @@ function ExpenseForm({ tripId, members, myId }: { tripId: number; members: Membe
           edited();
         }}
       />
-      <View style={chipRow} accessibilityRole="radiogroup" accessibilityLabel="Moneda">
+      <View style={chipRow} accessibilityRole="radiogroup" accessibilityLabel="Currency">
         {(['RON', 'EUR'] as const).map(code => (
           <Chip
             key={code}
@@ -118,10 +118,10 @@ function ExpenseForm({ tripId, members, myId }: { tripId: number; members: Membe
           />
         ))}
       </View>
-      {currency === 'EUR' && <Muted>Soldurile sunt în lei: euro se transformă la cursul fix al aplicației.</Muted>}
+      {currency === 'EUR' && <Muted>Balances are in lei: euros are converted at the app's fixed rate.</Muted>}
 
-      <Text style={styles.label}>Cine a plătit</Text>
-      <View style={chipRow} accessibilityRole="radiogroup" accessibilityLabel="Cine a plătit">
+      <Text style={styles.label}>Who paid</Text>
+      <View style={chipRow} accessibilityRole="radiogroup" accessibilityLabel="Who paid">
         {members.map(member => (
           <Chip
             key={member.id}
@@ -136,15 +136,15 @@ function ExpenseForm({ tripId, members, myId }: { tripId: number; members: Membe
         ))}
       </View>
 
-      <Text style={styles.label}>Cum împărțiți</Text>
-      <View style={chipRow} accessibilityRole="radiogroup" accessibilityLabel="Cum împărțiți">
-        <Chip role="radio" label="În mod egal" selected={split === 'equal'} onPress={() => { setSplit('equal'); edited(); }} />
-        <Chip role="radio" label="Pe sume" selected={split === 'custom'} onPress={() => { setSplit('custom'); edited(); }} />
+      <Text style={styles.label}>How to split</Text>
+      <View style={chipRow} accessibilityRole="radiogroup" accessibilityLabel="How to split">
+        <Chip role="radio" label="Equally" selected={split === 'equal'} onPress={() => { setSplit('equal'); edited(); }} />
+        <Chip role="radio" label="By amounts" selected={split === 'custom'} onPress={() => { setSplit('custom'); edited(); }} />
       </View>
 
       {split === 'equal' ? (
         <>
-          <Muted>Cine împarte costul:</Muted>
+          <Muted>Who shares the cost:</Muted>
           <View style={chipRow}>
             {members.map(member => (
               <Chip key={member.id} label={name(member)} selected={participants.includes(member.id)} onPress={() => toggle(member.id)} />
@@ -153,12 +153,12 @@ function ExpenseForm({ tripId, members, myId }: { tripId: number; members: Membe
         </>
       ) : (
         <>
-          <Muted>Cât îi revine fiecăruia (lasă gol pentru cine nu participă):</Muted>
+          <Muted>How much each person owes (leave empty for anyone not taking part):</Muted>
           {members.map(member => (
             <Field
               key={member.id}
               label={name(member)}
-              accessibilityLabel={`Partea: ${name(member)}`}
+              accessibilityLabel={`Share: ${name(member)}`}
               placeholder="0"
               inputMode="decimal"
               value={shareTexts[member.id] ?? ''}
@@ -178,7 +178,7 @@ function ExpenseForm({ tripId, members, myId }: { tripId: number; members: Membe
 
       {formError && <ErrorText>{formError}</ErrorText>}
       {save.isError && <ErrorText>{expenseError(save.error)}</ErrorText>}
-      <Button title="Salvează cheltuiala" busy={save.isPending} onPress={submit} />
+      <Button title="Save expense" busy={save.isPending} onPress={submit} />
     </View>
   );
 }

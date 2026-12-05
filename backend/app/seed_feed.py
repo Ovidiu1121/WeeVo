@@ -1,11 +1,11 @@
 """Loads TikTok links into the collective feed of a destination (brief §10: the demo feed is filled by hand).
 
-    uv run python -m app.seed_feed seed/vienna_links.txt --destination Viena
+    uv run python -m app.seed_feed seed/vienna_links.txt --destination Vienna
 
 One link per line, optionally followed by " | " and a description for the AI: `<link> | <text>`.
 Empty lines and lines starting with # are skipped. Each link goes through the same pipeline as a link sent
 in the chat (short link resolved, oEmbed check, AI extraction, geocoding), with an empty trip_id: the clips
-appear only in the collective feed („Toată lumea") of every trip going there. Running it again only adds
+appear only in the collective feed ("Everyone") of every trip going there. Running it again only adds
 the links that aren't there yet.
 
 Short links already resolved by hand are read from a JSON file next to the links (`vienna_links.txt` →
@@ -95,7 +95,7 @@ async def run(path: Path, destination: str, settings: Settings, clips: Path | No
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Load TikTok links into the collective feed of a destination.")
     parser.add_argument("file", type=Path, help="one link per line, optionally '<link> | <text>'")
-    parser.add_argument("--destination", required=True, help="the destination as trips write it, e.g. Viena")
+    parser.add_argument("--destination", required=True, help="the destination as trips write it, e.g. Vienna")
     parser.add_argument("--clips", type=Path, help="JSON with short links resolved by hand (default: <name>_clips.json)")
     args = parser.parse_args(argv)
 

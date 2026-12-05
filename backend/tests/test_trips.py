@@ -5,7 +5,7 @@ INVITE_CODE = re.compile(r"^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$")
 
 def test_creating_a_trip_makes_you_its_owner(client, make_guest, make_trip):
     trip = make_trip(make_guest("Ana"))
-    assert trip["name"] == "Viena de Crăciun"
+    assert trip["name"] == "Vienna at Christmas"
     assert trip["currency"] == "RON"
     assert trip["role"] == "owner"
     assert trip["member_count"] == 1
@@ -15,7 +15,7 @@ def test_creating_a_trip_makes_you_its_owner(client, make_guest, make_trip):
 
 
 def test_end_date_before_start_date_is_rejected(client, make_guest):
-    body = {"name": "x", "destination": "Viena", "start_date": "2026-12-22", "end_date": "2026-12-19"}
+    body = {"name": "x", "destination": "Vienna", "start_date": "2026-12-22", "end_date": "2026-12-19"}
     assert client.post("/trips", json=body, headers=make_guest("Ana")).status_code == 422
 
 
@@ -43,7 +43,7 @@ def test_a_wrong_code_is_rejected(client, make_guest):
 def test_you_only_see_your_own_trips(client, make_guest, make_trip):
     ana, bogdan = make_guest("Ana"), make_guest("Bogdan")
     vienna = make_trip(ana)
-    make_trip(bogdan, name="Cabana", destination="Bran")
+    make_trip(bogdan, name="Cabin", destination="Bran")
 
     listed = client.get("/trips", headers=ana).json()
     assert [t["id"] for t in listed] == [vienna["id"]]

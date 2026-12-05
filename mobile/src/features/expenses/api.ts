@@ -2,19 +2,19 @@ import { api, ApiError, errorMessage, registerErrorMessages, type User } from '.
 import type { Currency, ExpenseBody } from './money';
 
 registerErrorMessages({
-  shares_must_sum_to_amount: 'Sumele fiecăruia trebuie să dea exact totalul.',
-  expense_not_found: 'Cheltuiala nu mai există. Poate a șters-o altcineva.',
+  shares_must_sum_to_amount: "Everyone's amounts must add up to exactly the total.",
+  expense_not_found: 'That expense no longer exists. Someone may have deleted it.',
 });
 
 // Generic codes other features may also use with other words: mapped only for the expenses screens.
 const MESSAGES: Record<string, string> = {
-  not_a_member: 'Plătitorul și cei care împart costul trebuie să fie în excursie.',
-  shares_must_sum_to_amount: 'Sumele fiecăruia trebuie să dea exact totalul.',
-  expense_not_found: 'Cheltuiala nu mai există. Poate a șters-o altcineva.',
-  not_allowed: 'Doar cine a plătit sau organizatorul poate șterge cheltuiala.',
+  not_a_member: 'The payer and everyone sharing the cost must be on the trip.',
+  shares_must_sum_to_amount: "Everyone's amounts must add up to exactly the total.",
+  expense_not_found: 'That expense no longer exists. Someone may have deleted it.',
+  not_allowed: 'Only the person who paid or the organizer can delete this expense.',
 };
 
-/** Romanian message for an error of the expenses endpoints. */
+/** English message for an error of the expenses endpoints. */
 export function expenseError(error: unknown): string {
   return (error instanceof ApiError && MESSAGES[error.code]) || errorMessage(error);
 }

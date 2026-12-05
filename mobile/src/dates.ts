@@ -1,6 +1,6 @@
 // Trip dates travel as "YYYY-MM-DD" (no time zone). Keep this file free of imports: tests load it in Node.
 
-const MONTHS = ['ian.', 'feb.', 'mar.', 'apr.', 'mai', 'iun.', 'iul.', 'aug.', 'sept.', 'oct.', 'nov.', 'dec.'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** Local calendar date → "YYYY-MM-DD". */
 export function toIsoDate(date: Date): string {
@@ -15,7 +15,7 @@ export function fromIsoDate(iso: string): Date {
   return new Date(year, month - 1, day);
 }
 
-/** Romanian range: "19–22 dec. 2026", "28 nov. – 2 dec. 2026", "30 dec. 2026 – 2 ian. 2027". */
+/** English range: "19–22 Dec 2026", "28 Nov – 2 Dec 2026", "30 Dec 2026 – 2 Jan 2027". */
 export function formatDateRange(startIso: string, endIso: string): string {
   const start = fromIsoDate(startIso);
   const end = fromIsoDate(endIso);

@@ -27,8 +27,8 @@ def test_cap_stays_hidden_until_three_budgets(client, make_group, user_id, run_d
 
 
 def test_range_label_is_rounded_past_the_next_step():
-    assert budget_range_label(Decimal("760")) == (800, "sub 800 lei/persoană")
-    assert budget_range_label(Decimal("800")) == (900, "sub 900 lei/persoană")
-    assert budget_range_label(Decimal("1999.99")) == (2000, "sub 2.000 lei/persoană")
-    assert budget_range_label(Decimal("2100")) == (2250, "sub 2.250 lei/persoană")
-    assert budget_range_label(Decimal("7300")) == (7500, "sub 7.500 lei/persoană")
+    assert budget_range_label(Decimal("760")) == (800, "under 800 lei/person")
+    assert budget_range_label(Decimal("800")) == (900, "under 900 lei/person")
+    assert budget_range_label(Decimal("1999.99")) == (2000, "under 2,000 lei/person")
+    assert budget_range_label(Decimal("2100")) == (2250, "under 2,250 lei/person")
+    assert budget_range_label(Decimal("7300")) == (7500, "under 7,500 lei/person")

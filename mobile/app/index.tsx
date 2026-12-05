@@ -14,16 +14,16 @@ export default function MyTrips() {
 
   return (
     <Screen refreshControl={<RefreshControl refreshing={trips.isRefetching} onRefresh={() => void trips.refetch()} />}>
-      <Heading>Salut, {session?.user.name}!</Heading>
-      {trips.isPending && <Muted>Se încarcă…</Muted>}
+      <Heading>Hi, {session?.user.name}!</Heading>
+      {trips.isPending && <Muted>Loading…</Muted>}
       {trips.error && <ErrorText>{errorMessage(trips.error)}</ErrorText>}
       {trips.data?.length === 0 && (
-        <Muted>Încă n-ai nicio excursie. Creează una sau intră cu codul primit de la prieteni.</Muted>
+        <Muted>You have no trips yet. Create one or join with the code from your friends.</Muted>
       )}
       {trips.data?.map(trip => <TripRow key={trip.id} trip={trip} />)}
       <View style={local.actions}>
-        <Button title="Excursie nouă" onPress={() => router.push('/new-trip')} />
-        <Button title="Am un cod de invitație" variant="secondary" onPress={() => router.push('/join')} />
+        <Button title="New trip" onPress={() => router.push('/new-trip')} />
+        <Button title="I have an invite code" variant="secondary" onPress={() => router.push('/join')} />
       </View>
     </Screen>
   );
@@ -33,7 +33,7 @@ function TripRow({ trip }: { trip: TripSummary }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Deschide excursia ${trip.name}`}
+      accessibilityLabel={`Open trip ${trip.name}`}
       onPress={() => router.push(`/trip/${trip.id}`)}
       style={({ pressed }) => pressed && local.pressed}
     >
@@ -44,7 +44,7 @@ function TripRow({ trip }: { trip: TripSummary }) {
         </Muted>
         <Muted>
           {membersLabel(trip.member_count)}
-          {trip.role === 'owner' ? ' · organizezi tu' : ''}
+          {trip.role === 'owner' ? ' · you organize' : ''}
         </Muted>
       </Card>
     </Pressable>

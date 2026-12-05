@@ -82,33 +82,33 @@ def test_a_closed_anonymous_poll_shows_totals_but_never_names():
 
 
 def test_option_labels_must_differ_ignoring_case_and_spaces():
-    assert has_duplicate_labels(["Da", "Nu", " da "])
-    assert has_duplicate_labels(["Muzeul  Albertina", "muzeul albertina"])
-    assert not has_duplicate_labels(["Da", "Nu", "Poate"])
+    assert has_duplicate_labels(["Yes", "No", " yes "])
+    assert has_duplicate_labels(["Albertina  Museum", "albertina museum"])
+    assert not has_duplicate_labels(["Yes", "No", "Maybe"])
 
 
 @pytest.mark.parametrize(
     ("seconds", "text"),
     [
-        (30, "mai puțin de un minut"),
+        (30, "less than a minute"),
         (89, "1 min"),
         (90, "2 min"),
         (45 * 60, "45 min"),
         (59.6 * 60, "1 h"),
         (3 * 3600, "3 h"),
-        (23.6 * 3600, "1 zi"),
-        (36 * 3600, "2 zile"),
-        (19 * 86400, "19 zile"),
-        (20 * 86400, "20 de zile"),
-        (30 * 86400, "30 de zile"),
+        (23.6 * 3600, "1 day"),
+        (36 * 3600, "2 days"),
+        (19 * 86400, "19 days"),
+        (20 * 86400, "20 days"),
+        (30 * 86400, "30 days"),
     ],
 )
-def test_time_left_reads_naturally_in_romanian(seconds, text):
+def test_time_left_reads_naturally_in_english(seconds, text):
     assert time_left_text(seconds) == text
 
 
 def test_reminder_text_names_the_question_and_the_time_left():
-    assert reminder_text("Mergem la Albertina?", 300) == ("Mai ai de votat", "„Mergem la Albertina?” se închide în 5 min.")
+    assert reminder_text("Shall we go to Albertina?", 300) == ("Time to vote", "\"Shall we go to Albertina?\" closes in 5 min.")
 
 
 # Expo push (main's app/push.py, as the reminders use it) ---------------------------------------
@@ -124,7 +124,7 @@ def run_push(monkeypatch, handler, tokens=TOKENS, enabled: bool = True) -> None:
 
     monkeypatch.setattr(app.push.httpx, "AsyncClient", mocked_client)
     settings = Settings(push_enabled=enabled, network_enabled=True)
-    asyncio.run(send_push(settings, tokens, title="Mai ai de votat", body="b", data={"pollId": 1}))
+    asyncio.run(send_push(settings, tokens, title="Time to vote", body="b", data={"pollId": 1}))
     monkeypatch.setattr(app.push.httpx, "AsyncClient", real_client)
 
 
@@ -142,7 +142,7 @@ def test_push_sends_one_message_per_valid_token(monkeypatch):
     assert [message["to"] for message in sent] == TOKENS  # junk dropped
     assert sent[0] | {"to": None} == {
         "to": None,
-        "title": "Mai ai de votat",
+        "title": "Time to vote",
         "body": "b",
         "data": {"pollId": 1},
         "sound": "default",

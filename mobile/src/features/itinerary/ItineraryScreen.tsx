@@ -22,12 +22,12 @@ export function ItineraryScreen({ tripId }: { tripId: number }) {
 
   return (
     <Screen refreshControl={<RefreshControl refreshing={plan.isRefetching} onRefresh={() => void plan.refetch()} />}>
-      <Stack.Screen options={{ title: 'Itinerariu' }} />
-      {plan.isPending && <Muted>Se încarcă itinerariul…</Muted>}
+      <Stack.Screen options={{ title: 'Itinerary' }} />
+      {plan.isPending && <Muted>Loading the itinerary…</Muted>}
       {plan.isError && !plan.data && (
         <>
           <ErrorText>{errorMessage(plan.error)}</ErrorText>
-          <Button title="Reîncearcă" variant="secondary" onPress={() => void plan.refetch()} />
+          <Button title="Retry" variant="secondary" onPress={() => void plan.refetch()} />
         </>
       )}
       {plan.data && (
@@ -35,16 +35,16 @@ export function ItineraryScreen({ tripId }: { tripId: number }) {
           {adding ? (
             <AddForm tripId={tripId} days={days} onClose={() => setAdding(false)} />
           ) : (
-            <Button title="Adaugă de mână" onPress={() => setAdding(true)} />
+            <Button title="Add by hand" onPress={() => setAdding(true)} />
           )}
           {plan.data.days.map(day => (
-            <Section key={day.day} title={dayHeading(day.day)} empty="Nimic programat în ziua asta.">
+            <Section key={day.day} title={dayHeading(day.day)} empty="Nothing scheduled for this day.">
               {sortItems(day.items).map(item => (
                 <ItemRow key={item.id} item={item} days={days} destination={destination} />
               ))}
             </Section>
           ))}
-          <Section title="De programat" empty="Nimic de programat. Ce câștigă la vot și ce adaugi din feed apare aici.">
+          <Section title="To schedule" empty="Nothing to schedule. Poll winners and things you add from the feed show up here.">
             {plan.data.unscheduled.map(item => (
               <ItemRow key={item.id} item={item} days={days} destination={destination} />
             ))}
@@ -76,22 +76,22 @@ function ItemRow({ item, days, destination }: { item: PlanItem; days: string[]; 
   const maps = mapsUrl(item, destination);
 
   const confirmDelete = () =>
-    Alert.alert('Ștergi activitatea?', `„${item.title}” dispare din itinerariu pentru tot grupul.`, [
-      { text: 'Anulează', style: 'cancel' },
-      { text: 'Șterge', style: 'destructive', onPress: () => remove.mutate() },
+    Alert.alert('Delete this activity?', `"${item.title}" will be removed from the itinerary for the whole group.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => remove.mutate() },
     ]);
 
   return (
     <Card>
       <View style={local.itemHead}>
-        <Text style={local.time}>{item.start_time ?? '—'}</Text>
+        {item.start_time && <Text style={local.time}>{item.start_time}</Text>}
         <View style={local.itemBody}>
           <Text style={local.itemTitle}>{item.title}</Text>
           {item.place_name && item.place_name !== item.title && <Text style={local.place}>{item.place_name}</Text>}
           <View style={local.tags}>
             <Text style={local.badge}>{sourceLabel(item.source)}</Text>
             {item.cost_estimate !== null && (
-              <Text style={local.cost} accessibilityLabel={`Cost estimat ${formatLei(item.cost_estimate)}`}>
+              <Text style={local.cost} accessibilityLabel={`Estimated cost ${formatLei(item.cost_estimate)}`}>
                 ~{formatLei(item.cost_estimate)}
               </Text>
             )}
@@ -102,9 +102,9 @@ function ItemRow({ item, days, destination }: { item: PlanItem; days: string[]; 
         <MoveEditor item={item} days={days} onClose={() => setMoving(false)} />
       ) : (
         <View style={local.actions}>
-          {maps && <SmallButton title="Deschide în Hărți" onPress={() => void Linking.openURL(maps)} />}
-          <SmallButton title="Mută" onPress={() => setMoving(true)} />
-          <SmallButton title="Șterge" danger busy={remove.isPending} onPress={confirmDelete} />
+          {maps && <SmallButton title="Open in Maps" onPress={() => void Linking.openURL(maps)} />}
+          <SmallButton title="Move" onPress={() => setMoving(true)} />
+          <SmallButton title="Delete" danger busy={remove.isPending} onPress={confirmDelete} />
         </View>
       )}
       {remove.isError && <ErrorText>{errorMessage(remove.error)}</ErrorText>}
@@ -127,8 +127,8 @@ function MoveEditor({ item, days, onClose }: { item: PlanItem; days: string[]; o
     <View style={local.editor}>
       <DayTimeChooser days={days} day={day} time={time} onDay={setDay} onTime={setTime} />
       {move.isError && <ErrorText>{errorMessage(move.error)}</ErrorText>}
-      <Button title="Salvează" busy={move.isPending} onPress={() => move.mutate()} />
-      <Button title="Anulează" variant="secondary" disabled={move.isPending} onPress={onClose} />
+      <Button title="Save" busy={move.isPending} onPress={() => move.mutate()} />
+      <Button title="Cancel" variant="secondary" disabled={move.isPending} onPress={onClose} />
     </View>
   );
 }
@@ -158,14 +158,14 @@ function AddForm({ tripId, days, onClose }: { tripId: number; days: string[]; on
 
   function submit() {
     if (!title.trim()) {
-      setInputError('Scrie ce faceți, de exemplu „Patinoar la Rathaus”.');
+      setInputError('Enter what you are doing, for example "Ice skating at the Rathaus".');
       return;
     }
     let costValue: number | null = null;
     if (cost.trim()) {
       costValue = parseLei(cost);
       if (costValue === null || costValue > 1_000_000) {
-        setInputError('Scrie costul în lei, de exemplu 120 sau 95,50.');
+        setInputError('Enter the cost in lei, for example 120 or 95.50.');
         return;
       }
     }
@@ -175,15 +175,15 @@ function AddForm({ tripId, days, onClose }: { tripId: number; days: string[]; on
 
   return (
     <Card>
-      <Text accessibilityRole="header" style={local.formTitle}>Activitate nouă</Text>
-      <Field label="Ce faceți" placeholder="ex. Patinoar la Rathaus" value={title} onChangeText={setTitle} maxLength={160} />
-      <Field label="Locul (opțional)" placeholder="ex. Wiener Eistraum" value={place} onChangeText={setPlace} maxLength={160} />
-      <Field label="Cost estimat, în lei (opțional)" placeholder="ex. 60" inputMode="decimal" value={cost} onChangeText={setCost} />
+      <Text accessibilityRole="header" style={local.formTitle}>New activity</Text>
+      <Field label="What are you doing" placeholder="e.g. Ice skating at the Rathaus" value={title} onChangeText={setTitle} maxLength={160} />
+      <Field label="Place (optional)" placeholder="e.g. Wiener Eistraum" value={place} onChangeText={setPlace} maxLength={160} />
+      <Field label="Estimated cost, in lei (optional)" placeholder="e.g. 60" inputMode="decimal" value={cost} onChangeText={setCost} />
       <DayTimeChooser days={days} day={day} time={time} onDay={setDay} onTime={setTime} />
       {inputError && <ErrorText>{inputError}</ErrorText>}
       {add.isError && <ErrorText>{errorMessage(add.error)}</ErrorText>}
-      <Button title="Adaugă în itinerariu" busy={add.isPending} onPress={submit} />
-      <Button title="Anulează" variant="secondary" disabled={add.isPending} onPress={onClose} />
+      <Button title="Add to itinerary" busy={add.isPending} onPress={submit} />
+      <Button title="Cancel" variant="secondary" disabled={add.isPending} onPress={onClose} />
     </Card>
   );
 }

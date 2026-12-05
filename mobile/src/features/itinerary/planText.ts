@@ -20,8 +20,8 @@ export type PlanItem = {
 /** GET /trips/{id}/itinerary: every trip day (empty ones too), then the items without a day. */
 export type Plan = { days: { day: string; items: PlanItem[] }[]; unscheduled: PlanItem[] };
 
-const WEEKDAYS = ['Duminică', 'Luni', 'Marți', 'Miercuri', 'Joi', 'Vineri', 'Sâmbătă'];
-const MONTHS = ['ian.', 'feb.', 'mar.', 'apr.', 'mai', 'iun.', 'iul.', 'aug.', 'sept.', 'oct.', 'nov.', 'dec.'];
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function localDate(iso: string): Date {
   const [year, month, day] = iso.split('-').map(Number);
@@ -34,26 +34,23 @@ function isoOf(date: Date): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-/** "2026-12-19" → "Sâmbătă, 19 dec." */
+/** "2026-12-19" → "Saturday, 19 Dec" */
 export function dayHeading(iso: string): string {
   const date = localDate(iso);
   return `${WEEKDAYS[date.getDay()]}, ${date.getDate()} ${MONTHS[date.getMonth()]}`;
 }
 
-/** Day separator of the chat: „Azi", „Ieri", otherwise the full heading. */
+/** Day separator of the chat: "Today", "Yesterday", otherwise the full heading. */
 export function chatDayLabel(iso: string, todayIso: string): string {
-  if (iso === todayIso) return 'Azi';
+  if (iso === todayIso) return 'Today';
   const yesterday = localDate(todayIso);
   yesterday.setDate(yesterday.getDate() - 1);
-  return iso === isoOf(yesterday) ? 'Ieri' : dayHeading(iso);
+  return iso === isoOf(yesterday) ? 'Yesterday' : dayHeading(iso);
 }
 
-/** Romanian count: "1 activitate", "3 activități", "20 de activități", "0 activități".
- * Romanian adds "de" from 20 on (except after 1–19 in the last two digits: 101, 119). */
+/** English count: "1 activity", "3 activities", "0 activities". */
 export function countLabel(count: number, one: string, many: string): string {
-  if (count === 1) return `1 ${one}`;
-  const lastTwo = count % 100;
-  return count !== 0 && (lastTwo === 0 || lastTwo >= 20) ? `${count} de ${many}` : `${count} ${many}`;
+  return count === 1 ? `1 ${one}` : `${count} ${many}`;
 }
 
 /** Summary line of the trip screen card, or null for an empty plan. */
@@ -62,8 +59,8 @@ export function planSummary(plan: Plan): string | null {
   const waiting = plan.unscheduled.length;
   if (scheduled + waiting === 0) return null;
   const parts: string[] = [];
-  if (scheduled > 0) parts.push(countLabel(scheduled, 'activitate programată', 'activități programate'));
-  if (waiting > 0) parts.push(countLabel(waiting, 'activitate de programat', 'activități de programat'));
+  if (scheduled > 0) parts.push(countLabel(scheduled, 'activity scheduled', 'activities scheduled'));
+  if (waiting > 0) parts.push(countLabel(waiting, 'activity to schedule', 'activities to schedule'));
   return parts.join(' · ');
 }
 
@@ -92,16 +89,16 @@ export function nextItem(plan: Plan, todayIso: string, nowClock: string): PlanIt
   return null;
 }
 
-/** "Sâmbătă, 19 dec., 17:00" or "Sâmbătă, 19 dec." */
+/** "Saturday, 19 Dec, 17:00" or "Saturday, 19 Dec" */
 export function whenLabel(item: PlanItem): string {
-  if (item.day === null) return item.start_time ?? 'De programat';
+  if (item.day === null) return item.start_time ?? 'To schedule';
   return item.start_time ? `${dayHeading(item.day)}, ${item.start_time}` : dayHeading(item.day);
 }
 
 export function sourceLabel(source: ItemSource): string {
-  if (source === 'poll') return 'din vot';
-  if (source === 'feed') return 'din TikTok';
-  return 'adăugat de mână';
+  if (source === 'poll') return 'from a poll';
+  if (source === 'feed') return 'from TikTok';
+  return 'added by hand';
 }
 
 /** Google Maps search link (opens the Maps app when installed), or null when the item names no place. */

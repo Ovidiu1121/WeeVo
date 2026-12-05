@@ -13,9 +13,9 @@ export function onPollsEvent(event: LiveEvent, { tripId, notify }: FeatureEventC
     const question = typeof event.question === 'string' ? event.question : '';
     const deadline = typeof event.deadline === 'string' ? event.deadline : '';
     const body = reminderBody(question, deadline, Date.now());
-    notify(`Mai ai de votat: ${body}`);
-    void showPollReminder({ tripId, pollId: Number(event.poll_id), title: 'Mai ai de votat', body });
+    notify(`Time to vote: ${body}`);
+    void showPollReminder({ tripId, pollId: Number(event.poll_id), title: 'Time to vote', body });
   } else if (event.type === 'poll_closed') {
-    notify('Un vot s-a închis. Rezultatul e la Voturi.');
+    notify('A poll has closed. See the result under Polls.');
   }
 }

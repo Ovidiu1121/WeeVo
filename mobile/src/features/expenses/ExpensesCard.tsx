@@ -15,20 +15,20 @@ export function ExpensesCard({ trip }: { trip: TripDetail }) {
 
   return (
     <Card>
-      <Text accessibilityRole="header" style={styles.title}>Cheltuieli</Text>
-      {overview.isPending && <Muted>Se încarcă…</Muted>}
+      <Text accessibilityRole="header" style={styles.title}>Expenses</Text>
+      {overview.isPending && <Muted>Loading…</Muted>}
       {overview.isError && <ErrorText>{expenseError(overview.error)}</ErrorText>}
       {data &&
         (data.expenses.length === 0 ? (
           <>
-            <Muted>Încă nicio cheltuială. Cine plătește ceva pentru grup o trece aici, iar aplicația socotește cine cui dă.</Muted>
-            <Button title="Adaugă o cheltuială" onPress={() => router.push(`/trip/${trip.id}/expenses/new`)} />
+            <Muted>No expenses yet. Whoever pays for something for the group adds it here, and the app works out who owes whom.</Muted>
+            <Button title="Add an expense" onPress={() => router.push(`/trip/${trip.id}/expenses/new`)} />
           </>
         ) : (
           <>
-            <Muted>Total cheltuit de grup: {formatMoney(data.total_ron)}</Muted>
+            <Muted>Group total spent: {formatMoney(data.total_ron)}</Muted>
             <Text style={[styles.position, toCents(data.my_net_ron) < 0 && styles.owe]}>{positionLabel(data.my_net_ron)}</Text>
-            <Button title="Vezi cheltuielile" variant="secondary" onPress={open} />
+            <Button title="View expenses" variant="secondary" onPress={open} />
           </>
         ))}
     </Card>

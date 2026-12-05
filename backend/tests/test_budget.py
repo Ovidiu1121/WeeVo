@@ -66,7 +66,7 @@ def test_range_appears_only_once_three_budgets_are_set(client, make_group):
 
     _put(client, trip["id"], cristi, 1500)
     upper, label = budget_range_label(Decimal("760"))
-    assert label == "sub 800 lei/persoană"
+    assert label == "under 800 lei/person"
     assert client.get(url, headers=dana).json() == {
         "set_count": 3, "member_count": 4, "you_set": False, "min_group": 3, "range": {"upper": upper, "label": label}
     }

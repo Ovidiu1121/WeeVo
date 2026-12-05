@@ -125,14 +125,14 @@ def test_a_shared_short_link_is_resolved_and_enriched_in_the_background(client, 
     assert "Café Central, 8€ cafeaua" in internet.prompts[0]
     assert short not in internet.prompts[0]
     assert "Clip author: @ana.m" in internet.prompts[0]
-    assert "Trip destination: Viena" in internet.prompts[0]
+    assert "Trip destination: Vienna" in internet.prompts[0]
 
 
 def test_a_video_tiktok_rejects_never_reaches_the_feed(client, internet, trip):
     created, ana, _ = trip
     internet.oembed_status[VIDEO_ID] = 400
     with client.websocket_connect(f"/trips/{created['id']}/live?token={_token(ana)}") as live:
-        sent = client.post(f"/trips/{created['id']}/messages", json={"text": f"vezi {FULL_LINK}"}, headers=ana)
+        sent = client.post(f"/trips/{created['id']}/messages", json={"text": f"look {FULL_LINK}"}, headers=ana)
         assert live.receive_json()["type"] == "message_created"
         client.portal.call(client.app.state.hub.broadcast, created["id"], {"type": "probe"})
         assert live.receive_json() == {"type": "probe"}  # no feed event came before it
@@ -191,7 +191,7 @@ def test_a_corrected_place_is_geocoded_in_the_background(client, internet, trip)
     created, ana, _ = trip
     client.post(f"/trips/{created['id']}/messages", json={"text": FULL_LINK}, headers=ana)
     (item,) = client.get(f"/trips/{created['id']}/feed", headers=ana).json()
-    internet.places["Café Sperl, Viena"] = (48.1990, 16.3600)
+    internet.places["Café Sperl, Vienna"] = (48.1990, 16.3600)
     patched = client.patch(f"/feed/{item['id']}", json={"place_name": "Café Sperl"}, headers=ana).json()
     assert patched["lat"] is None
     (after,) = client.get(f"/trips/{created['id']}/feed", headers=ana).json()
@@ -214,10 +214,10 @@ def test_the_seed_fills_the_collective_feed_through_the_same_pipeline(client, in
     assert entries[1] == ("https://www.tiktok.com/@x/video/7048247216426945839", None)
 
     service = client.app.state.feed_service
-    report = client.portal.call(seed, service, entries, "Viena")
+    report = client.portal.call(seed, service, entries, "Vienna")
     assert len(report.added) == 2
     assert report.skipped == ["https://example.com/not-tiktok", "https://vm.tiktok.com/ZMgone/"]
-    again = client.portal.call(seed, service, entries, "Viena")
+    again = client.portal.call(seed, service, entries, "Vienna")
     assert (len(again.added), len(again.already_there)) == (0, 2)
 
     ana = make_guest("Ana")
@@ -233,7 +233,7 @@ def test_the_seed_command_runs_against_a_database(client, database_url, make_gue
     links = tmp_path / "links.txt"
     links.write_text(f"{FULL_LINK} | Spittelberg, punch 5€\n", encoding="utf-8")
     settings = Settings(database_url=database_url, network_enabled=False, gemini_api_key=None, gemini_model=None)
-    report = asyncio.run(run(links, "Viena", settings))
+    report = asyncio.run(run(links, "Vienna", settings))
     assert len(report.added) == 1
 
     ana = make_guest("Ana")
@@ -279,7 +279,7 @@ def test_a_collective_clip_brought_into_the_trip_keeps_its_place_right_away(clie
     created, ana, _ = trip
     service = client.app.state.feed_service
     internet.llm_replies.append(CAFE)
-    client.portal.call(seed, service, [(FULL_LINK, "Café Central, 8€")], "Viena")
+    client.portal.call(seed, service, [(FULL_LINK, "Café Central, 8€")], "Vienna")
     (public,) = client.get(f"/trips/{created['id']}/feed", params={"scope": "collective"}, headers=ana).json()
 
     response = client.post(f"/trips/{created['id']}/feed", json={"url": public["url"]}, headers=ana)

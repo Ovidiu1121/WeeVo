@@ -1,19 +1,19 @@
-// Poll rules and Romanian wording for the app. Keep this file free of imports: tests load it in Node.
+// Poll rules and English wording for the app. Keep this file free of imports: tests load it in Node.
 // The backend enforces anonymity (brief §8); these helpers only decide what the screens say.
 
 export type PollKind = 'destination' | 'dates' | 'stay' | 'activity' | 'other';
 export type PollStatus = 'open' | 'closed';
 
 export const POLL_KINDS: readonly { kind: PollKind; label: string }[] = [
-  { kind: 'destination', label: 'Destinație' },
-  { kind: 'dates', label: 'Date' },
-  { kind: 'stay', label: 'Cazare' },
-  { kind: 'activity', label: 'Activitate' },
-  { kind: 'other', label: 'Altceva' },
+  { kind: 'destination', label: 'Destination' },
+  { kind: 'dates', label: 'Dates' },
+  { kind: 'stay', label: 'Stay' },
+  { kind: 'activity', label: 'Activity' },
+  { kind: 'other', label: 'Other' },
 ];
 
 export function kindLabel(kind: PollKind): string {
-  return POLL_KINDS.find(item => item.kind === kind)?.label ?? 'Altceva';
+  return POLL_KINDS.find(item => item.kind === kind)?.label ?? 'Other';
 }
 
 const MINUTE = 60_000;
@@ -21,10 +21,10 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 export const DEADLINE_PRESETS = [
-  { id: 'demo', label: '2 minute (demo)', ms: 2 * MINUTE },
-  { id: 'hour', label: '1 oră', ms: HOUR },
-  { id: 'day', label: '1 zi', ms: DAY },
-  { id: 'days3', label: '3 zile', ms: 3 * DAY },
+  { id: 'demo', label: '2 minutes (demo)', ms: 2 * MINUTE },
+  { id: 'hour', label: '1 hour', ms: HOUR },
+  { id: 'day', label: '1 day', ms: DAY },
+  { id: 'days3', label: '3 days', ms: 3 * DAY },
 ] as const;
 export type DeadlinePresetId = (typeof DEADLINE_PRESETS)[number]['id'];
 
@@ -42,49 +42,48 @@ export function canBeAnonymous(memberCount: number): boolean {
   return memberCount >= MIN_ANONYMOUS_MEMBERS;
 }
 
-/** "20 de zile", "3 zile": Romanian adds "de" after 20–99 and round hundreds. */
-function withDe(count: number, noun: string): string {
-  const lastTwo = count % 100;
-  return count !== 0 && (lastTwo === 0 || lastTwo >= 20) ? `${count} de ${noun}` : `${count} ${noun}`;
+/** "1 day", "3 days". */
+function plural(count: number, noun: string): string {
+  return count === 1 ? `1 ${noun}` : `${count} ${noun}s`;
 }
 
-/** Romanian duration for "se închide în …": "2 min", "3 h", "1 zi", "2 zile".
+/** English duration for "closes in …": "2 min", "3 h", "1 day", "2 days".
  * The same rules as time_left_text in the backend (backend/app/poll_rules.py). */
 export function timeLeftText(ms: number): string {
-  if (ms < MINUTE) return 'mai puțin de un minut';
+  if (ms < MINUTE) return 'less than a minute';
   const minutes = Math.round(ms / MINUTE);
   if (minutes < 60) return `${minutes} min`;
   const hours = Math.round(ms / HOUR);
   if (hours < 24) return `${hours} h`;
   const days = Math.round(ms / DAY);
-  return days === 1 ? '1 zi' : withDe(days, 'zile');
+  return plural(days, 'day');
 }
 
-/** "se închide în 2 h", or "se închide acum" once the deadline has passed. */
+/** "closes in 2 h", or "closes now" once the deadline has passed. */
 export function closesInText(deadlineIso: string, nowMs: number): string {
   const left = Date.parse(deadlineIso) - nowMs;
-  return left > 0 ? `se închide în ${timeLeftText(left)}` : 'se închide acum';
+  return left > 0 ? `closes in ${timeLeftText(left)}` : 'closes now';
 }
 
-/** Live countdown: "1:05" under an hour, "3 h 05 min" under a day, then "2 zile 3 h". */
+/** Live countdown: "1:05" under an hour, "3 h 05 min" under a day, then "2 days 3 h". */
 export function countdownText(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1000));
   if (seconds < 3600) return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   if (seconds < 86_400) return `${Math.floor(seconds / 3600)} h ${String(Math.floor((seconds % 3600) / 60)).padStart(2, '0')} min`;
   const days = Math.floor(seconds / 86_400);
   const hours = Math.floor((seconds % 86_400) / 3600);
-  return `${days === 1 ? '1 zi' : withDe(days, 'zile')}${hours ? ` ${hours} h` : ''}`;
+  return `${plural(days, 'day')}${hours ? ` ${hours} h` : ''}`;
 }
 
 /** Body of a reminder notification; the same text as the backend's push. */
 export function reminderBody(question: string, deadlineIso: string, nowMs: number): string {
-  return `„${question}” ${closesInText(deadlineIso, nowMs)}.`;
+  return `"${question}" ${closesInText(deadlineIso, nowMs)}.`;
 }
 
 /** Notice for a poll someone just started (live event poll_created). */
 export function newPollNotice(question: unknown): string {
   const text = typeof question === 'string' ? question.trim() : '';
-  return text ? `Vot nou: „${text}”` : 'A apărut un vot nou.';
+  return text ? `New poll: "${text}"` : 'A new poll was started.';
 }
 
 /** What the group may see of the results (the server already sends only that):
@@ -102,31 +101,31 @@ export function showsVoterNames(poll: { is_anonymous: boolean }): boolean {
   return !poll.is_anonymous;
 }
 
-/** "3/4 au votat", "1/4 a votat". */
+/** "3/4 voted", "1/4 voted". */
 export function votedCountText(voted: number, members: number): string {
-  return `${voted}/${members} ${voted === 1 ? 'a' : 'au'} votat`;
+  return `${voted}/${members} voted`;
 }
 
-/** "3/4 au votat · 1 n-a votat încă". Non-voters are only ever a number (brief §8). */
+/** "3/4 voted · 1 not voted yet". Non-voters are only ever a number (brief §8). */
 export function votedSummary(voted: number, members: number, closed: boolean): string {
   const votedText = votedCountText(voted, members);
   const missing = Math.max(members - voted, 0);
   if (missing === 0) return votedText;
-  const missingText = `${missing} ${missing === 1 ? 'n-a' : 'n-au'} votat${closed ? '' : ' încă'}`;
+  const missingText = `${missing} not voted${closed ? '' : ' yet'}`;
   return `${votedText} · ${missingText}`;
 }
 
-/** "Niciun vot deschis", "1 vot deschis", "3 voturi deschise", "20 de voturi deschise". */
+/** "No open polls", "1 open poll", "3 open polls". */
 export function openPollsText(count: number): string {
-  if (count === 0) return 'Niciun vot deschis';
-  if (count === 1) return '1 vot deschis';
-  return withDe(count, 'voturi deschise');
+  if (count === 0) return 'No open polls';
+  if (count === 1) return '1 open poll';
+  return `${count} open polls`;
 }
 
-/** "Ai un vot de dat.", "Ai 2 voturi de dat.", or '' when you've voted everywhere. */
+/** "You have a vote to cast.", "You have 2 votes to cast.", or '' when you've voted everywhere. */
 export function votesToCastText(count: number): string {
   if (count <= 0) return '';
-  return count === 1 ? 'Ai un vot de dat.' : `Ai ${withDe(count, 'voturi')} de dat.`;
+  return count === 1 ? 'You have a vote to cast.' : `You have ${count} votes to cast.`;
 }
 
 type PollSummary = { status: PollStatus; deadline: string };
@@ -156,11 +155,11 @@ type ClosedPoll = {
   options: readonly { id: number; label: string }[];
 };
 
-/** "A câștigat: Da", "Egalitate, niciun câștigător" or "Nimeni n-a votat, niciun câștigător". */
+/** "Winner: Yes", "Tie, no winner" or "Nobody voted, no winner". */
 export function outcomeText(poll: ClosedPoll): string {
   const winner = poll.options.find(option => option.id === poll.winning_option_id);
-  if (winner) return `A câștigat: ${winner.label}`;
-  return poll.voted_count === 0 ? 'Nimeni n-a votat, niciun câștigător' : 'Egalitate, niciun câștigător';
+  if (winner) return `Winner: ${winner.label}`;
+  return poll.voted_count === 0 ? 'Nobody voted, no winner' : 'Tie, no winner';
 }
 
 /** Option labels are compared like on the server: ignoring case and extra spaces. */
@@ -168,19 +167,19 @@ export function labelKey(label: string): string {
   return label.trim().split(/\s+/).join(' ').toLowerCase();
 }
 
-/** What's wrong with a new poll, in Romanian, or null. Blank option rows are ignored. */
+/** What's wrong with a new poll, or null. Blank option rows are ignored. */
 export function newPollProblem(question: string, labels: readonly string[]): string | null {
-  if (!question.trim()) return 'Scrie întrebarea.';
+  if (!question.trim()) return 'Enter a question.';
   const filled = labels.map(label => label.trim()).filter(Boolean);
-  if (filled.length < 2) return 'Adaugă cel puțin două variante.';
-  if (new Set(filled.map(labelKey)).size !== filled.length) return 'Variantele trebuie să fie diferite.';
+  if (filled.length < 2) return 'Add at least two options.';
+  if (new Set(filled.map(labelKey)).size !== filled.length) return 'The options must be different.';
   return null;
 }
 
-/** "120 lei", "120,50 lei" (Romanian decimal comma). */
+/** "120 lei", "120.50 lei". */
 export function priceText(value: number): string {
   const rounded = Math.round(value * 100) / 100;
-  const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2).replace('.', ',');
+  const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
   return `${text} lei`;
 }
 
@@ -189,17 +188,17 @@ export function sharePercent(votes: number, voted: number): number {
   return voted > 0 ? Math.round((votes / voted) * 100) : 0;
 }
 
-/** The vote button: "Votează" for a first vote, "Schimbă votul" for a different option,
+/** The vote button: "Vote" for a first vote, "Change vote" for a different option,
  * null when there is nothing to send (no choice yet, or the same option as your vote). */
 export function voteButtonTitle(myOptionId: number | null, choice: number | null): string | null {
   if (choice === null || choice === myOptionId) return null;
-  return myOptionId === null ? 'Votează' : 'Schimbă votul';
+  return myOptionId === null ? 'Vote' : 'Change vote';
 }
 
 /** What the poll screen says about the automatic reminders (sent only to people who haven't voted). */
 export function remindersText(sent: number): string {
-  if (sent <= 0) return 'Cine n-a votat primește 3 remindere de la aplicație.';
-  return `${sent} din 3 remindere trimise celor care n-au votat.`;
+  if (sent <= 0) return "Anyone who hasn't voted gets 3 reminders from the app.";
+  return `${sent} of 3 reminders sent to people who haven't voted.`;
 }
 
 /** The EAS project id from app.json (`expo.extra.eas.projectId`, written by `eas init`), or null.

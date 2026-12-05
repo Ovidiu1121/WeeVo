@@ -39,12 +39,12 @@ def test_parse_video_id_returns_none_when_the_id_is_not_in_the_url():
 def test_find_tiktok_url_picks_the_first_tiktok_link_out_of_shared_text():
     assert find_tiktok_url("https://vm.tiktok.com/ZMabc123/") == "https://vm.tiktok.com/ZMabc123/"
     assert (
-        find_tiktok_url(f"Uite ce am găsit https://www.tiktok.com/@a/video/{VIDEO_ID} super")
+        find_tiktok_url(f"Look what I found https://www.tiktok.com/@a/video/{VIDEO_ID} great")
         == f"https://www.tiktok.com/@a/video/{VIDEO_ID}"
     )
-    assert find_tiktok_url("https://example.com/x și https://vt.tiktok.com/ZSabc/?k=1") == "https://vt.tiktok.com/ZSabc/?k=1"
-    assert find_tiktok_url("vezi https://vm.tiktok.com/ZMabc123/.") == "https://vm.tiktok.com/ZMabc123/"
-    assert find_tiktok_url("niciun link aici") is None
+    assert find_tiktok_url("https://example.com/x and https://vt.tiktok.com/ZSabc/?k=1") == "https://vt.tiktok.com/ZSabc/?k=1"
+    assert find_tiktok_url("look https://vm.tiktok.com/ZMabc123/.") == "https://vm.tiktok.com/ZMabc123/"
+    assert find_tiktok_url("no link here") is None
 
 
 def test_tiktok_author_reads_the_handle_when_the_url_has_one():
@@ -55,7 +55,7 @@ def test_tiktok_author_reads_the_handle_when_the_url_has_one():
 def test_find_tiktok_urls_returns_every_link_once_and_only_tiktok_hosts():
     text = (
         f"A: https://www.tiktok.com/@a/video/{VIDEO_ID}, B: https://vm.tiktok.com/ZMb/ "
-        f"iar A din nou https://www.tiktok.com/@a/video/{VIDEO_ID} și https://tiktok.com.evil.example/@a/video/{VIDEO_ID}"
+        f"and A again https://www.tiktok.com/@a/video/{VIDEO_ID} and https://tiktok.com.evil.example/@a/video/{VIDEO_ID}"
     )
     assert find_tiktok_urls(text) == [f"https://www.tiktok.com/@a/video/{VIDEO_ID}", "https://vm.tiktok.com/ZMb/"]
 
@@ -71,7 +71,7 @@ def test_short_links_are_recognised():
 
 def test_text_without_links_keeps_only_what_people_wrote():
     link = "https://vm.tiktok.com/ZMabc123/"
-    assert text_without_links(f"Hai aici! {link}  e la Spittelberg", [link]) == "Hai aici! e la Spittelberg"
+    assert text_without_links(f"Come here! {link}  it is at Spittelberg", [link]) == "Come here! it is at Spittelberg"
     assert text_without_links(link, [link]) == ""
 
 

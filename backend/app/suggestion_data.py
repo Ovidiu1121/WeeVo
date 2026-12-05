@@ -28,62 +28,60 @@ class Curated:
 VIENNA: tuple[Curated, ...] = (
     # Stays: euro per person per night.
     Curated("aando-hbf", "stay", "a&o Wien Hauptbahnhof (hostel)", 30, "a&o Wien Hauptbahnhof",
-            "Hostel mare lângă Gara Centrală, cu paturi în camere comune sau camere private. "
-            "Ajungi în centru cu metroul în câteva minute."),
+            "Big hostel next to the main station, with dorm beds or private rooms. "
+            "The metro takes you to the center in a few minutes."),
     Curated("wombats-naschmarkt", "stay", "Wombat's City Hostel – The Naschmarkt", 38,
             "Wombat's City Hostel Vienna The Naschmarkt",
-            "Hostel cu bar, chiar lângă Naschmarkt. Până la Karlsplatz și târgul de acolo mergi pe jos."),
+            "Hostel with a bar, right next to the Naschmarkt. Karlsplatz and its Christmas market are a walk away."),
     Curated("meininger-sissi", "stay", "MEININGER Hotel Wien Downtown Sissi", 45, "MEININGER Hotel Wien Downtown Sissi",
-            "Hotel-hostel lângă parcul Augarten, cu camere private. Tramvaiul te duce în centru în 10 minute."),
+            "Hotel-hostel near Augarten park, with private rooms. The tram gets you to the center in 10 minutes."),
     Curated("motel-one-staatsoper", "stay", "Motel One Wien-Staatsoper", 70, "Motel One Wien-Staatsoper",
-            "Cameră dublă la două minute de Opera de Stat, în plin centru, aproape de târgurile de Crăciun."),
+            "Double room two minutes from the State Opera, in the heart of town and close to the Christmas markets."),
     Curated("ruby-marie", "stay", "Ruby Marie Hotel", 75, "Ruby Marie Hotel Vienna",
-            "Hotel de design pe Mariahilfer Straße, strada cumpărăturilor, cu bar pe acoperiș. Cameră dublă."),
+            "Design hotel on Mariahilfer Straße, the shopping street, with a rooftop bar. Double room."),
     Curated("hotel-sacher", "stay", "Hotel Sacher Wien", 300, "Hotel Sacher Wien",
-            "Hotelul legendar de lângă Operă, unde s-a născut tortul Sacher. Cameră dublă de lux."),
+            "The legendary hotel next to the Opera, birthplace of the Sacher cake. Luxury double room."),
     # Activities: euro per person.
-    Curated("rathausplatz-market", "activity", "Târgul de Crăciun din fața Primăriei", 12, "Wiener Christkindlmarkt, Rathausplatz",
-            "Cel mai mare târg de Crăciun din Viena, cu sute de căsuțe, lumini în copaci și punch fierbinte în căni de colecție.",
-            "estimare pentru punch și gustări; intrarea e liberă"),
-    Curated("spittelberg-market", "activity", "Târgul de Crăciun de pe Spittelberg", 12, "Weihnachtsmarkt am Spittelberg",
-            "Târg mic printre străduțe pietruite din secolul al XVIII-lea, cu meșteșugari și mai puțină aglomerație.",
-            "estimare pentru punch și gustări; intrarea e liberă"),
-    Curated("stephansdom-tower", "activity", "Turnul de Sud al Catedralei Sf. Ștefan", 7, "Stephansdom, Stephansplatz",
-            "Urci cele 343 de trepte și vezi tot centrul Vienei de sus, cu târgul de pe Stephansplatz la picioare."),
-    Curated("riesenrad", "activity", "Roata Riesenrad din Prater", 15, "Wiener Riesenrad, Prater",
-            "Roata panoramică din 1897, cu cabine de lemn. Seara se vede orașul luminat de sărbători."),
-    Curated("staatsoper-standing", "activity", "Opera de Stat: bilet în picioare", 15, "Wiener Staatsoper",
-            "Locuri în picioare la un spectacol de operă sau balet, cumpărate online. O seară vieneză clasică la preț mic."),
-    Curated("schoenbrunn-imperial", "activity", "Palatul Schönbrunn: Imperial Tour", 24, "Schloss Schönbrunn",
-            "Turul apartamentelor imperiale. În fața palatului e un târg de Crăciun cu intrare liberă."),
-    Curated("belvedere-upper", "activity", "Belvedere Superior: „Sărutul” lui Klimt", 20, "Oberes Belvedere",
-            "Palat baroc cu cea mai mare colecție Klimt din lume, inclusiv „Sărutul”."),
-    Curated("sisi-museum", "activity", "Hofburg: Muzeul Sisi și Apartamentele Imperiale", 20, "Hofburg, Michaelerkuppel",
-            "Povestea împărătesei Sisi și apartamentele în care a locuit, în palatul imperial din centru."),
+    Curated("rathausplatz-market", "activity", "Christmas Market at the City Hall", 12, "Wiener Christkindlmarkt, Rathausplatz",
+            "Vienna's biggest Christmas market, with hundreds of stalls, lights in the trees and hot punch in collectible mugs.",
+            "estimate for punch and snacks; entry is free"),
+    Curated("spittelberg-market", "activity", "Spittelberg Christmas Market", 12, "Weihnachtsmarkt am Spittelberg",
+            "Small market among 18th-century cobbled lanes, with craftspeople and fewer crowds.",
+            "estimate for punch and snacks; entry is free"),
+    Curated("stephansdom-tower", "activity", "St. Stephen's Cathedral South Tower", 7, "Stephansdom, Stephansplatz",
+            "Climb the 343 steps and see the whole city center from above, with the Stephansplatz market at your feet."),
+    Curated("riesenrad", "activity", "Prater Giant Ferris Wheel (Riesenrad)", 15, "Wiener Riesenrad, Prater",
+            "The 1897 panoramic wheel, with wooden cabins. In the evening you see the city lit up for the holidays."),
+    Curated("staatsoper-standing", "activity", "State Opera: standing ticket", 15, "Wiener Staatsoper",
+            "Standing places at an opera or ballet performance, bought online. A classic Viennese evening at a small price."),
+    Curated("schoenbrunn-imperial", "activity", "Schönbrunn Palace: Imperial Tour", 24, "Schloss Schönbrunn",
+            "A tour of the imperial apartments. In front of the palace there is a Christmas market with free entry."),
+    Curated("belvedere-upper", "activity", "Upper Belvedere: Klimt's \"The Kiss\"", 20, "Oberes Belvedere",
+            "Baroque palace with the world's biggest Klimt collection, including \"The Kiss\"."),
+    Curated("sisi-museum", "activity", "Hofburg: Sisi Museum and Imperial Apartments", 20, "Hofburg, Michaelerkuppel",
+            "The story of Empress Sisi and the apartments where she lived, in the imperial palace in the center."),
     # Food: euro per person, one meal.
-    Curated("bitzinger", "food", "Bitzinger Würstelstand la Albertina", 7, "Bitzinger Würstelstand Albertina",
-            "Cel mai cunoscut chioșc de cârnăciori din Viena. Încearcă un Käsekrainer cu muștar."),
-    Curated("naschmarkt", "food", "Naschmarkt: mâncare din piață", 15, "Naschmarkt",
-            "Cea mai mare piață a Vienei, cu tarabe de street food din toată lumea și mici restaurante."),
-    Curated("cafe-sacher", "food", "Café Sacher: tort Sacher și cafea", 16, "Café Sacher Wien",
-            "Tortul Sacher original, cu frișcă, și o Wiener Melange în cafeneaua hotelului Sacher.",
-            "estimare, de persoană"),
+    Curated("bitzinger", "food", "Bitzinger Würstelstand at the Albertina", 7, "Bitzinger Würstelstand Albertina",
+            "Vienna's best-known sausage stand. Try a Käsekrainer with mustard."),
+    Curated("naschmarkt", "food", "Naschmarkt: market food", 15, "Naschmarkt",
+            "Vienna's biggest market, with street food stalls from all over the world and small restaurants."),
+    Curated("cafe-sacher", "food", "Café Sacher: Sacher cake and coffee", 16, "Café Sacher Wien",
+            "The original Sacher cake, with whipped cream, and a Wiener Melange in the Hotel Sacher's café.",
+            "estimate, per person"),
     Curated("cafe-central", "food", "Café Central", 20, "Café Central, Herrengasse",
-            "Cafenea istorică sub bolți înalte, unde mergeau Freud și Trotki. Strudel și cafea vieneză."),
-    Curated("figlmueller", "food", "Figlmüller: șnițel vienez", 32, "Figlmüller Wollzeile",
-            "Șnițelul mai mare decât farfuria, celebru din 1905. Merită rezervare în decembrie."),
+            "Historic café under high vaults, where Freud and Trotsky used to go. Strudel and Viennese coffee."),
+    Curated("figlmueller", "food", "Figlmüller: Viennese schnitzel", 32, "Figlmüller Wollzeile",
+            "A schnitzel bigger than the plate, famous since 1905. Worth booking in December."),
     Curated("plachutta", "food", "Plachutta Wollzeile: Tafelspitz", 45, "Plachutta Wollzeile",
-            "Tafelspitz, rasol de vită fiert în supă, servit ca pe vremea împăratului Franz Joseph."),
+            "Tafelspitz, boiled beef served in its broth, the way it was in Emperor Franz Joseph's time."),
 )
 
 CURATED: dict[str, tuple[Curated, ...]] = {"vienna": VIENNA}
 
 
 def nights_label(nights: int) -> str:
-    """1 noapte, 3 nopți, 20 de nopți (Romanian adds "de" from 20 on)."""
-    if nights == 1:
-        return "1 noapte"
-    return f"{nights} de nopți" if nights % 100 >= 20 or nights % 100 == 0 else f"{nights} nopți"
+    """1 night, 3 nights."""
+    return "1 night" if nights == 1 else f"{nights} nights"
 
 
 def _lei(eur: int, rate: float) -> int:
@@ -103,10 +101,10 @@ def curated_suggestions(destination_key: str, nights: int, eur_to_ron: float) ->
     for place in places:
         if place.category == "stay":
             price = _lei(place.eur * nights, eur_to_ron)
-            note = f"estimare, pe persoană, {nights_label(nights)}"
+            note = f"estimate, per person, {nights_label(nights)}"
         else:
             price = _lei(place.eur, eur_to_ron)
-            note = "estimare, bilet de persoană" if place.category == "activity" else "estimare, o masă de persoană"
+            note = "estimate, ticket per person" if place.category == "activity" else "estimate, one meal per person"
         suggestions.append(
             Suggestion(
                 id=f"{destination_key}-{place.key}",

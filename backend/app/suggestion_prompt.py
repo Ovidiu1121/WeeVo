@@ -22,8 +22,8 @@ ASK_FOR_ALL = 9  # three per category: a shorter answer keeps the "all" tab with
 TOP_PLACES = 10
 
 SYSTEM = (
-    "You are a travel planner for a group of friends from Romania. You suggest real, existing places "
-    "with realistic current prices. Write every user-facing field in Romanian, with diacritics. "
+    "You are a travel planner for a group of friends. You suggest real, existing places "
+    "with realistic current prices. Write every user-facing field in English. "
     "Never mention the group's budget or its maximum amount in any field."
 )
 
@@ -113,11 +113,11 @@ def build_prompt(
         "",
         "Return JSON: {\"suggestions\": [{title, category, price_estimate_ron, price_note, description, place_name, confidence}]}",
         f"- category: one of {', '.join(wanted)}",
-        "- title: the place's name, short (max 80 characters), in Romanian where it has a Romanian name",
+        "- title: the place's name, short (max 80 characters), in English",
         "- price_estimate_ron: estimated price in lei per person as described above; null if you don't know",
-        "- price_note: short Romanian note saying it's an estimate and what it covers, "
-        f"e.g. \"estimare, pe persoană, {nights} nopți\"",
-        "- description: one or two Romanian sentences on why it's worth it",
+        "- price_note: short note saying it's an estimate and what it covers, "
+        f"e.g. \"estimate, per person, {nights} nights\"",
+        "- description: one or two English sentences on why it's worth it",
         "- place_name: the exact name to find it on a map",
         "- confidence: 0 to 1, how sure you are that the place exists and the price is right",
         "Only real places at the destination. No sponsored or invented places.",
@@ -139,7 +139,7 @@ def to_suggestions(result: LlmSuggestions) -> list[Suggestion]:
                 title=title,
                 category=item.category,  # type: ignore[arg-type]  # checked against CATEGORIES above
                 price_estimate_ron=round(item.price_estimate_ron),
-                price_note=(item.price_note or "estimare, pe persoană").strip()[:120],
+                price_note=(item.price_note or "estimate, per person").strip()[:120],
                 description=item.description.strip()[:400],
                 place_name=(item.place_name or "").strip()[:160] or None,
                 confidence=min(1.0, max(0.0, item.confidence)),

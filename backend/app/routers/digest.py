@@ -1,7 +1,7 @@
-"""„Ce ai ratat": the personal summary since your last visit (brief §4 module 10, §9, §11). P1.
+""""What you missed": the personal summary since your last visit (brief §4 module 10, §9, §11). P1.
 
 GET /trips/{id}/digest tells the caller what happened since trip_members.last_seen_at (or since they joined);
-POST /trips/{id}/seen moves that moment to now. The app calls /seen only when the person taps „Am înțeles",
+POST /trips/{id}/seen moves that moment to now. The app calls /seen only when the person taps "Got it",
 never by itself, so the summary waits for them.
 """
 
@@ -39,7 +39,7 @@ async def read_digest(
     request: Request,
     session: SessionDep,
     user: UserDep,
-    today: date | None = Query(None, description="Defaults to today in Romania; the demo can pretend another day."),
+    today: date | None = Query(None, description="Defaults to today in the trip time zone; the demo can pretend another day."),
 ) -> DigestOut:
     user_id = user.id
     member = await require_member(session, trip_id, user_id)
@@ -75,7 +75,7 @@ async def read_digest(
 
 @router.post("/trips/{trip_id}/seen", status_code=status.HTTP_204_NO_CONTENT)
 async def mark_seen(trip_id: int, session: SessionDep, user: UserDep) -> Response:
-    """„Am înțeles": everything until now stops being news for you."""
+    """"Got it": everything until now stops being news for you."""
     user_id = user.id
     await require_member(session, trip_id, user_id)
     await session.execute(

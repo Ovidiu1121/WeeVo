@@ -25,24 +25,24 @@ def ok(response, status: int = 200) -> dict | list:
 
 
 def poll_from_clip(clip: dict, member_count: int, now: datetime) -> dict:
-    """What the app sends for „Fă din asta un vot" (mobile/src/features/feed/feedLogic.ts, pollFromClip)."""
-    yes = {"label": "Da", "feed_item_id": clip["id"]}
+    """What the app sends for "Make it a vote" (mobile/src/features/feed/feedLogic.ts, pollFromClip)."""
+    yes = {"label": "Yes", "feed_item_id": clip["id"]}
     if clip["price_estimate"] is not None:
         yes["price_estimate"] = clip["price_estimate"]
     return {
-        "question": f"Mergem la {clip['place_name']}?",
+        "question": f"Shall we go to {clip['place_name']}?",
         "kind": "activity",
         "is_anonymous": member_count >= 3,
         "deadline": (now + timedelta(hours=24)).isoformat().replace("+00:00", "Z"),  # JS toISOString()
-        "options": [yes, {"label": "Nu"}],
+        "options": [yes, {"label": "No"}],
     }
 
 
 def poll_draft(chosen: list[dict], member_count: int, now: datetime) -> dict:
     """What the app sends to vote on suggestions (mobile/src/features/suggestions/suggestionText.ts, pollDraft)."""
-    questions = {"stay": ("Unde ne cazăm?", "stay"), "activity": ("Ce facem?", "activity"), "food": ("Unde mâncăm?", "other")}
+    questions = {"stay": ("Where do we stay?", "stay"), "activity": ("What do we do?", "activity"), "food": ("Where do we eat?", "other")}
     categories = {s["category"] for s in chosen}
-    question, kind = questions[chosen[0]["category"]] if len(categories) == 1 else ("Ce alegem?", "other")
+    question, kind = questions[chosen[0]["category"]] if len(categories) == 1 else ("What do we pick?", "other")
     return {
         "question": question,
         "kind": kind,
@@ -60,7 +60,7 @@ def test_the_demo_flow_end_to_end(client, make_guest, user_id, run_db):
     trip = ok(
         client.post(
             "/trips",
-            json={"name": "Viena, 19–22 decembrie", "destination": "Viena", "start_date": "2026-12-19", "end_date": "2026-12-22"},
+            json={"name": "Vienna, 19–22 Dec", "destination": "Vienna", "start_date": "2026-12-19", "end_date": "2026-12-22"},
             headers=ana,
         ),
         201,
@@ -81,11 +81,11 @@ def test_the_demo_flow_end_to_end(client, make_guest, user_id, run_db):
         ok(client.put(f"/trips/{trip_id}/budget", json={"max_amount": amount}, headers=h[name]))
     status = ok(client.get(f"/trips/{trip_id}/budget/status", headers=bogdan))
     assert (status["set_count"], status["member_count"]) == (4, 4)
-    assert status["range"] == {"upper": 800, "label": "sub 800 lei/persoană"}
+    assert status["range"] == {"upper": 800, "label": "under 800 lei/person"}
     assert ok(client.get(f"/trips/{trip_id}/budget", headers=bogdan)) == {"max_amount": 1500, "currency": "RON"}
 
     suggestions = ok(client.post(f"/trips/{trip_id}/suggestions", json={"category": "all"}, headers=dana))
-    assert suggestions["ready"] and suggestions["range_label"] == "sub 800 lei/persoană"
+    assert suggestions["ready"] and suggestions["range_label"] == "under 800 lei/person"
     assert suggestions["generated_by"] == "curated" and suggestions["suggestions"]
     assert all(s["price_estimate_ron"] < 760 for s in suggestions["suggestions"])
     assert "760" not in str(suggestions)  # the lowest budget never leaves the server
@@ -106,9 +106,9 @@ def test_the_demo_flow_end_to_end(client, make_guest, user_id, run_db):
         reacted = ok(client.post(f"/feed/{clip['id']}/react", json={"value": value}, headers=h[name]))
     assert (reacted["likes"], reacted["dislikes"], reacted["my_reaction"]) == (2, 1, -1)
 
-    # The collective feed → „Adaugă în itinerariu": the app first brings the clip into the trip (addLink).
+    # The collective feed → "Add to itinerary": the app first brings the clip into the trip (addLink).
     service = get_feed_service(client.app)
-    seeded = client.portal.call(service.add_link, FeedTarget(None, "Viena"), SEEDED_CLIP, "Belvedere, vin fiert 5€", None)
+    seeded = client.portal.call(service.add_link, FeedTarget(None, "Vienna"), SEEDED_CLIP, "Belvedere, mulled wine 5€", None)
     assert seeded is not None
     collective = ok(client.get(f"/trips/{trip_id}/feed", params={"scope": "collective"}, headers=cristi))
     seeded_item = next(item for item in collective if item["url"] == SEEDED_CLIP)
@@ -125,11 +125,11 @@ def test_the_demo_flow_end_to_end(client, make_guest, user_id, run_db):
         body["place_name"] = picked["place_name"]
     ok(client.post(f"/trips/{trip_id}/itinerary", json=body, headers=ana), 201)
 
-    # 5. „Fă din asta un vot", exactly as the app sends it → an anonymous poll; 3 of 4 vote.
+    # 5. "Make it a vote", exactly as the app sends it → an anonymous poll; 3 of 4 vote.
     now = datetime.now(UTC)
     poll = ok(client.post(f"/trips/{trip_id}/polls", json=poll_from_clip(clip, detail["member_count"], now), headers=ana), 201)
     assert poll["is_anonymous"] and poll["kind"] == "activity"
-    yes, no = (next(o for o in poll["options"] if o["label"] == label) for label in ("Da", "Nu"))
+    yes, no = (next(o for o in poll["options"] if o["label"] == label) for label in ("Yes", "No"))
     assert (yes["feed_item_id"], yes["price_estimate"]) == (clip["id"], 30.0)
     for name, option in (("Ana", yes), ("Bogdan", yes), ("Cristi", no)):
         ok(client.post(f"/polls/{poll['id']}/vote", json={"option_id": option["id"]}, headers=h[name]))
@@ -161,12 +161,12 @@ def test_the_demo_flow_end_to_end(client, make_guest, user_id, run_db):
     assert received["Ana"] == received["Bogdan"] == received["Cristi"] == []
     assert [(e["type"], e["poll_id"], e["reminder"]) for e in received["Dana"]] == [("poll_reminder", poll["id"], 1)]
 
-    # At the deadline the poll closes by itself; „Da" wins and lands in the itinerary.
+    # At the deadline the poll closes by itself; "Yes" wins and lands in the itinerary.
     report = client.portal.call(poll_tick, state.sessionmaker, state.hub, state.settings, deadline + timedelta(seconds=1))
     assert report.closed == [poll["id"]]
     closed = ok(client.get(f"/polls/{poll['id']}/results", headers=bogdan))
     assert (closed["status"], closed["winning_option_id"]) == ("closed", yes["id"])
-    assert {o["label"]: (o["votes"], o["voters"]) for o in closed["options"]} == {"Da": (2, None), "Nu": (1, None)}
+    assert {o["label"]: (o["votes"], o["voters"]) for o in closed["options"]} == {"Yes": (2, None), "No": (1, None)}
     itinerary = ok(client.get(f"/trips/{trip_id}/itinerary", headers=dana))
     assert [d["day"] for d in itinerary["days"]] == ["2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22"]
     from_poll = [i for i in itinerary["unscheduled"] if i["source"] == "poll"]
@@ -180,14 +180,14 @@ def test_the_demo_flow_end_to_end(client, make_guest, user_id, run_db):
 
     # 7. An expense: Ana paid the deposit, split equally between the four.
     expense = ok(
-        client.post(f"/trips/{trip_id}/expenses", json={"amount": 80, "currency": "EUR", "description": "Avans cazare"}, headers=ana),
+        client.post(f"/trips/{trip_id}/expenses", json={"amount": 80, "currency": "EUR", "description": "Accommodation deposit"}, headers=ana),
         201,
     )
     assert expense["amount_ron"] == 400.0 and len(expense["shares"]) == 4
     money = ok(client.get(f"/trips/{trip_id}/expenses", headers=dana))
     assert money["my_net_ron"] == -100.0
 
-    # 6. „Ce ai ratat": Dana hasn't opened the app for 3 days.
+    # 6. "What you missed": Dana hasn't opened the app for 3 days.
     async def away_three_days(session):
         await session.execute(
             update(TripMember)
@@ -200,7 +200,7 @@ def test_the_demo_flow_end_to_end(client, make_guest, user_id, run_db):
     digest = ok(client.get(f"/trips/{trip_id}/digest", params={"today": "2026-12-18"}, headers=dana))
     assert digest["has_news"] and digest["generated_by"] == "rules"
     assert [(d["poll_id"], d["question"], d["winner_label"]) for d in digest["decisions"]] == [
-        (poll["id"], "Mergem la Weihnachtsmarkt am Spittelberg?", "Da")
+        (poll["id"], "Shall we go to Weihnachtsmarkt am Spittelberg?", "Yes")
     ]
     assert digest["money"] == {"owe": 100.0, "owed_to_you": 0.0}
     assert [p["poll_id"] for p in digest["open_polls"]] == [second["id"]]

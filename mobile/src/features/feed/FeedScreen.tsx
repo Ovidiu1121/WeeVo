@@ -37,8 +37,8 @@ type Busy = { id: number; action: 'poll' | 'itinerary' | 'confirm' } | null;
 type Flash = { text: string; error?: boolean } | null;
 
 const TABS: { scope: FeedScope; label: string }[] = [
-  { scope: 'trip', label: 'Grupul' },
-  { scope: 'collective', label: 'Toată lumea' },
+  { scope: 'trip', label: 'Our trip' },
+  { scope: 'collective', label: 'Everyone' },
 ];
 
 function clipOf(item: FeedItem): PagerClip {
@@ -46,7 +46,7 @@ function clipOf(item: FeedItem): PagerClip {
     key: String(item.id),
     videoId: item.video_id,
     url: item.url,
-    title: item.place_name ?? item.caption ?? 'Clip TikTok',
+    title: item.place_name ?? item.caption,
     subtitle: item.author,
   };
 }
@@ -128,7 +128,7 @@ export function FeedScreen({ tripId, initialScope }: { tripId: number; initialSc
     },
   });
 
-  /** Polls and the itinerary take the trip's own clips: a clip from „Toată lumea" is brought into the trip first. */
+  /** Polls and the itinerary take the trip's own clips: a clip from "Everyone" is brought into the trip first. */
   async function tripCopy(item: FeedItem): Promise<FeedItem> {
     if (item.trip_id === tripId) return item;
     const copy = await addLink(tripId, item.url);
@@ -152,7 +152,7 @@ export function FeedScreen({ tripId, initialScope }: { tripId: number; initialSc
     const place = item.place_name;
     if (!place) {
       if (item.trip_id === tripId) setCorrecting(item);
-      else setFlash({ text: 'Nu știm ce loc e în clip, așa că nu putem face un vot din el.', error: true });
+      else setFlash({ text: "We don't know which place is in the clip, so we can't make a vote from it.", error: true });
       return;
     }
     void run(item, 'poll', async () => {
@@ -170,7 +170,7 @@ export function FeedScreen({ tripId, initialScope }: { tripId: number; initialSc
     void run(item, 'itinerary', async () => {
       const own = await tripCopy(item);
       await addToItinerary(own.id);
-      setFlash({ text: `${own.place_name ?? 'Clipul'} e în itinerariu, la „De programat”.` });
+      setFlash({ text: `${own.place_name ?? 'The clip'} is in the itinerary, under "To schedule".` });
     });
   }
 
@@ -181,7 +181,7 @@ export function FeedScreen({ tripId, initialScope }: { tripId: number; initialSc
     onSuccess: updated => {
       replaceItem(updated);
       setCorrecting(null);
-      setFlash({ text: updated.place_name ? `Mulțumim! Locul: ${updated.place_name}.` : 'Mulțumim!' });
+      setFlash({ text: updated.place_name ? `Thanks! Place: ${updated.place_name}.` : 'Thanks!' });
     },
     onError: error => setFlash({ text: errorMessage(error), error: true }),
     onSettled: () => setBusy(null),
@@ -196,14 +196,14 @@ export function FeedScreen({ tripId, initialScope }: { tripId: number; initialSc
       <View style={local.header}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Înapoi la excursie"
+          accessibilityLabel="Back to the trip"
           style={local.back}
           onPress={() => (router.canGoBack() ? router.back() : router.replace(`/trip/${tripId}`))}
         >
           <Text style={local.backText}>←</Text>
         </Pressable>
         <View style={local.headerText}>
-          <Text accessibilityRole="header" style={local.heading}>Idei de excursie</Text>
+          <Text accessibilityRole="header" style={local.heading}>Trip ideas</Text>
           <Text style={local.subheading} numberOfLines={1}>
             {destination ? `${destination} · ` : ''}{items.length > 0 ? `${visibleIndex + 1} / ${items.length}` : clipsLabel(0)}
           </Text>
@@ -229,11 +229,11 @@ export function FeedScreen({ tripId, initialScope }: { tripId: number; initialSc
 
       <View style={local.body} onLayout={event => setHeight(Math.floor(event.nativeEvent.layout.height))}>
         {feed.isPending ? (
-          <View style={local.center}><Muted>Se încarcă clipurile…</Muted></View>
+          <View style={local.center}><Muted>Loading clips…</Muted></View>
         ) : feed.isError ? (
           <View style={local.center}>
             <ErrorText>{errorMessage(feed.error)}</ErrorText>
-            <Button title="Reîncearcă" variant="secondary" onPress={() => void feed.refetch()} />
+            <Button title="Try again" variant="secondary" onPress={() => void feed.refetch()} />
           </View>
         ) : feed.data.length === 0 ? (
           <EmptyFeed scope={scope} destination={destination} onSwitch={() => switchTo('collective')} />
@@ -273,7 +273,7 @@ export function FeedScreen({ tripId, initialScope }: { tripId: number; initialSc
         <View pointerEvents="box-none" style={local.banners}>
           {pending > 0 && (
             <Pressable accessibilityRole="button" onPress={showNew} style={local.newClips}>
-              <Text style={local.newClipsText}>↑ {pending === 1 ? 'Un clip nou' : `${clipsLabel(pending)} noi`} · vezi</Text>
+              <Text style={local.newClipsText}>↑ {pending === 1 ? '1 new clip' : `${pending} new clips`} · show</Text>
             </Pressable>
           )}
           {flash && (
@@ -303,16 +303,16 @@ function EmptyFeed({ scope, destination, onSwitch }: { scope: FeedScope; destina
   if (scope === 'collective') {
     return (
       <View style={local.center}>
-        <Text style={local.emptyTitle}>Încă nimeni n-a trimis clipuri despre {destination || 'destinația voastră'}.</Text>
-        <Muted>Fiți primii: un link TikTok în chat ajunge aici pentru toți cei care merg acolo.</Muted>
+        <Text style={local.emptyTitle}>Nobody has sent clips about {destination || 'your destination'} yet.</Text>
+        <Muted>Be the first: a TikTok link in the chat shows up here for everyone going there.</Muted>
       </View>
     );
   }
   return (
     <View style={local.center}>
-      <Text style={local.emptyTitle}>Niciun clip de la grup încă.</Text>
-      <Muted>Trimiteți un link TikTok în chat. Apare aici pentru toți, cu locul și prețul găsite de AI.</Muted>
-      <Button title="Vezi ce au găsit alții" variant="secondary" onPress={onSwitch} />
+      <Text style={local.emptyTitle}>No clips from the group yet.</Text>
+      <Muted>Send a TikTok link in the chat. It shows up here for everyone, with the place and price the AI found.</Muted>
+      <Button title="See what others found" variant="secondary" onPress={onSwitch} />
     </View>
   );
 }
@@ -340,16 +340,16 @@ function Reactions({ item, onReact, onPrevious, onNext }: {
 }) {
   return (
     <View pointerEvents="box-none" style={local.overlay}>
-      <RoundButton label="↑" accessibilityLabel="Clipul anterior" onPress={onPrevious} />
+      <RoundButton label="↑" accessibilityLabel="Previous clip" onPress={onPrevious} />
       <View style={local.reaction}>
-        <RoundButton label="👍" accessibilityLabel={`Îmi place, ${item.likes}`} active={item.my_reaction === 1} onPress={() => onReact(1)} />
+        <RoundButton label="👍" accessibilityLabel={`Like, ${item.likes}`} active={item.my_reaction === 1} onPress={() => onReact(1)} />
         <Text style={local.count}>{item.likes}</Text>
       </View>
       <View style={local.reaction}>
-        <RoundButton label="👎" accessibilityLabel={`Nu-mi place, ${item.dislikes}`} active={item.my_reaction === -1} onPress={() => onReact(-1)} />
+        <RoundButton label="👎" accessibilityLabel={`Dislike, ${item.dislikes}`} active={item.my_reaction === -1} onPress={() => onReact(-1)} />
         <Text style={local.count}>{item.dislikes}</Text>
       </View>
-      <RoundButton label="↓" accessibilityLabel="Clipul următor" onPress={onNext} />
+      <RoundButton label="↓" accessibilityLabel="Next clip" onPress={onNext} />
     </View>
   );
 }
@@ -363,7 +363,7 @@ function Pill({ title, onPress, busy, primary }: { title: string; onPress: () =>
       onPress={onPress}
       style={({ pressed }) => [local.pill, primary && local.pillPrimary, (pressed || busy) && local.pressed]}
     >
-      <Text style={[local.pillText, primary && local.pillTextPrimary]}>{busy ? 'Un moment…' : title}</Text>
+      <Text style={[local.pillText, primary && local.pillTextPrimary]}>{busy ? 'One moment…' : title}</Text>
     </Pressable>
   );
 }
@@ -380,30 +380,34 @@ function ClipInfo({ item, tripId, busy, onPrice, onPoll, onItinerary, onConfirm,
 }) {
   const own = item.trip_id === tripId;
   const category = categoryLabel(item.category);
-  const meta = [item.author, own && item.added_by_name ? `trimis de ${item.added_by_name}` : null, own ? null : 'din feedul tuturor']
+  const price = priceLabel(item.price_estimate);
+  const meta = [item.author, own && item.added_by_name ? `sent by ${item.added_by_name}` : null, own ? null : 'from the everyone feed']
     .filter(Boolean)
     .join(' · ');
   return (
     <View style={local.info}>
-      <View style={local.titleRow}>
-        <Text style={local.place} numberOfLines={1}>{item.place_name ?? 'Loc necunoscut'}</Text>
-        {category && <Text style={local.chip}>{category}</Text>}
-      </View>
+      {(item.place_name || category || price) && (
+        <View style={local.titleRow}>
+          {item.place_name ? <Text style={local.place} numberOfLines={1}>{item.place_name}</Text> : null}
+          {category && <Text style={local.chip}>{category}</Text>}
+          {price && <Text style={local.chip}>{price}</Text>}
+        </View>
+      )}
       {meta ? <Text style={local.meta} numberOfLines={1}>{meta}</Text> : null}
-      {own && item.caption ? <Text style={local.caption} numberOfLines={1}>„{item.caption}”</Text> : null}
+      {own && item.caption ? <Text style={local.caption} numberOfLines={1}>"{item.caption}"</Text> : null}
       {needsConfirmation(item, tripId) && (
         <View style={local.confirm}>
           <Text style={local.confirmText} numberOfLines={2}>
-            {item.place_name ? `AI-ul nu e sigur. E ${item.place_name}?` : 'AI-ul n-a găsit locul din clip.'}
+            {item.place_name ? `The AI isn't sure. Is it ${item.place_name}?` : 'Which place is in this clip?'}
           </Text>
-          {item.place_name && <Pill title="Da" primary busy={busy === 'confirm'} onPress={onConfirm} />}
-          <Pill title={item.place_name ? 'Alt loc' : 'Scrie locul'} onPress={onCorrect} />
+          {item.place_name && <Pill title="Yes" primary busy={busy === 'confirm'} onPress={onConfirm} />}
+          <Pill title={item.place_name ? 'Other place' : 'Add the place'} onPress={onCorrect} />
         </View>
       )}
       <View style={local.actions}>
-        <Pill title="Cât costă?" onPress={onPrice} />
-        <Pill title="Fă din asta un vot" busy={busy === 'poll'} onPress={onPoll} />
-        <Pill title="Adaugă în itinerariu" busy={busy === 'itinerary'} onPress={onItinerary} />
+        {item.price_estimate != null && <Pill title="How much?" onPress={onPrice} />}
+        <Pill title="Make it a vote" busy={busy === 'poll'} onPress={onPoll} />
+        <Pill title="Add to itinerary" busy={busy === 'itinerary'} onPress={onItinerary} />
       </View>
     </View>
   );
@@ -412,7 +416,7 @@ function ClipInfo({ item, tripId, busy, onPrice, onPoll, onItinerary, onConfirm,
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
     <Modal transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable accessibilityLabel="Închide" style={local.scrim} onPress={onClose} />
+      <Pressable accessibilityLabel="Close" style={local.scrim} onPress={onClose} />
       <View style={local.sheet}>
         <Text accessibilityRole="header" style={local.sheetTitle}>{title}</Text>
         {children}
@@ -421,36 +425,33 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
-/** „Cât costă?": the clip's price, how sure the AI is, and where it sits against the group's rounded range. */
+/** "How much?": the clip's price, how sure the AI is, and where it sits against the group's rounded range. */
 function PriceSheet({ item, tripId, onClose }: { item: FeedItem; tripId: number; onClose: () => void }) {
   const budget = useQuery({ queryKey: feedBudgetKey(tripId), queryFn: () => readBudgetRange(tripId) });
   const range = budget.data?.range ?? null;
   const fit = budgetFit(item.price_estimate, range?.upper ?? null);
   return (
-    <Sheet title="Cât costă?" onClose={onClose}>
-      <Muted>{item.place_name ?? 'Clip TikTok'}</Muted>
-      <Text style={local.price}>{priceLabel(item.price_estimate)}</Text>
-      <Text style={local.meta}>{confidenceLabel(item.confidence)}</Text>
-      {item.price_estimate == null && (
-        <Muted>Prețul apare când cineva îl scrie în chat lângă link (de exemplu „punch 6€”).</Muted>
-      )}
+    <Sheet title="How much?" onClose={onClose}>
+      {item.place_name ? <Muted>{item.place_name}</Muted> : null}
+      {priceLabel(item.price_estimate) && <Text style={local.price}>{priceLabel(item.price_estimate)}</Text>}
+      {confidenceLabel(item.confidence) && <Text style={local.meta}>{confidenceLabel(item.confidence)}</Text>}
       <View style={local.divider} />
-      <Text style={local.label}>Bugetul grupului</Text>
-      {budget.isPending ? <Muted>Se încarcă…</Muted> : budget.isError ? <ErrorText>{errorMessage(budget.error)}</ErrorText> : range ? (
+      <Text style={local.label}>Group budget</Text>
+      {budget.isPending ? <Muted>Loading…</Muted> : budget.isError ? <ErrorText>{errorMessage(budget.error)}</ErrorText> : range ? (
         <>
           <Text style={local.range}>{range.label}</Text>
           {fit && <Text style={local.fit}>{fit}</Text>}
         </>
       ) : (
         <Muted>
-          Intervalul apare după ce cel puțin {budget.data?.min_group ?? 3} membri își setează bugetul
-          {budget.data ? ` (acum ${budget.data.set_count}/${budget.data.member_count})` : ''}.
+          The range appears once at least {budget.data?.min_group ?? 3} members have set their budget
+          {budget.data ? ` (now ${budget.data.set_count}/${budget.data.member_count})` : ''}.
         </Muted>
       )}
-      <Muted>Grupul vede doar un interval rotunjit, niciodată bugetul cuiva.</Muted>
+      <Muted>The group only sees a rounded range, never anyone's budget.</Muted>
       <View style={local.sheetActions}>
-        <Button title="Deschide în TikTok" variant="secondary" onPress={() => void openOnTikTok(item.url)} />
-        <Button title="Închide" onPress={onClose} />
+        <Button title="Open in TikTok" variant="secondary" onPress={() => void openOnTikTok(item.url)} />
+        <Button title="Close" onPress={onClose} />
       </View>
     </Sheet>
   );
@@ -462,14 +463,14 @@ function CorrectSheet({ item, saving, error, onSave, onClose }: {
   const [place, setPlace] = useState(item.place_name ?? '');
   const trimmed = place.trim();
   return (
-    <Sheet title="Ce loc e în clip?" onClose={onClose}>
-      <Muted>Scrie numele locului. Îl vede tot grupul, iar AI-ul nu-l mai schimbă.</Muted>
+    <Sheet title="Which place is in the clip?" onClose={onClose}>
+      <Muted>Enter the name of the place. The whole group sees it, and the AI won't change it.</Muted>
       <TextInput
-        accessibilityLabel="Numele locului"
+        accessibilityLabel="Place name"
         autoFocus
         value={place}
         onChangeText={setPlace}
-        placeholder="de exemplu Spittelberg"
+        placeholder="e.g. Spittelberg"
         placeholderTextColor="#8A9A90"
         maxLength={160}
         returnKeyType="done"
@@ -478,8 +479,8 @@ function CorrectSheet({ item, saving, error, onSave, onClose }: {
       />
       {error && <ErrorText>{error}</ErrorText>}
       <View style={local.sheetActions}>
-        <Button title="Anulează" variant="secondary" onPress={onClose} />
-        <Button title="Salvează locul" busy={saving} disabled={!trimmed} onPress={() => onSave(trimmed)} />
+        <Button title="Cancel" variant="secondary" onPress={onClose} />
+        <Button title="Save place" busy={saving} disabled={!trimmed} onPress={() => onSave(trimmed)} />
       </View>
     </Sheet>
   );

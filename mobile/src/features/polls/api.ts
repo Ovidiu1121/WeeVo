@@ -52,13 +52,13 @@ export const pollEndpoints = {
 };
 
 registerErrorMessages({
-  poll_not_found: 'Votul nu există sau nu faci parte din excursie.',
-  poll_closed: 'Votul s-a închis. Nu se mai poate vota și nici adăuga variante.',
-  option_not_in_poll: 'Varianta aleasă nu mai face parte din vot. Reîncarcă pagina.',
-  anonymous_needs_3_members: 'Votul anonim are nevoie de cel puțin 3 membri în excursie.',
-  feed_item_not_found: 'Clipul nu mai e în feedul excursiei.',
-  duplicate_option: 'Variantele trebuie să fie diferite.',
-  too_many_options: 'Votul are deja numărul maxim de variante.',
-  deadline_too_soon: 'Termenul trebuie să fie peste cel puțin un minut.',
-  deadline_too_far: 'Termenul poate fi cel mult peste 30 de zile.',
+  poll_not_found: "That poll doesn't exist or you're not part of the trip.",
+  poll_closed: 'The poll has closed. You can no longer vote or add options.',
+  option_not_in_poll: 'The chosen option is no longer part of the poll. Reload the page.',
+  anonymous_needs_3_members: 'An anonymous poll needs at least 3 members on the trip.',
+  feed_item_not_found: 'That clip is no longer in the trip feed.',
+  duplicate_option: 'The options must be different.',
+  too_many_options: 'The poll already has the maximum number of options.',
+  deadline_too_soon: 'The deadline must be at least a minute away.',
+  deadline_too_far: 'The deadline can be at most 30 days away.',
 });

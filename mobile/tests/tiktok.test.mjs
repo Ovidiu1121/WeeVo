@@ -21,12 +21,12 @@ test('parseTikTokVideoId returns null when the id is not in the URL', () => {
 test('findTikTokUrl picks the first TikTok link out of shared text', () => {
   assert.equal(findTikTokUrl('https://vm.tiktok.com/ZMabc123/'), 'https://vm.tiktok.com/ZMabc123/');
   assert.equal(
-    findTikTokUrl('Uite ce am găsit https://www.tiktok.com/@a/video/7048247216426945839 super'),
+    findTikTokUrl('Look what I found https://www.tiktok.com/@a/video/7048247216426945839 cool'),
     'https://www.tiktok.com/@a/video/7048247216426945839',
   );
-  assert.equal(findTikTokUrl('https://example.com/x și https://vt.tiktok.com/ZSabc/?k=1'), 'https://vt.tiktok.com/ZSabc/?k=1');
-  assert.equal(findTikTokUrl('vezi https://vm.tiktok.com/ZMabc123/.'), 'https://vm.tiktok.com/ZMabc123/');
-  assert.equal(findTikTokUrl('niciun link aici'), null);
+  assert.equal(findTikTokUrl('https://example.com/x and https://vt.tiktok.com/ZSabc/?k=1'), 'https://vt.tiktok.com/ZSabc/?k=1');
+  assert.equal(findTikTokUrl('see https://vm.tiktok.com/ZMabc123/.'), 'https://vm.tiktok.com/ZMabc123/');
+  assert.equal(findTikTokUrl('no link here'), null);
 });
 
 test('tiktokAuthor reads the @handle when the URL has one', () => {

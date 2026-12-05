@@ -53,7 +53,7 @@ def make_guest(client: TestClient) -> Callable[[str], dict[str, str]]:
 @pytest.fixture
 def make_trip(client: TestClient) -> Callable[..., dict]:
     def make(headers: dict[str, str], **overrides: str) -> dict:
-        body = {"name": "Viena de Crăciun", "destination": "Viena", "start_date": "2026-12-19", "end_date": "2026-12-22"}
+        body = {"name": "Vienna at Christmas", "destination": "Vienna", "start_date": "2026-12-19", "end_date": "2026-12-22"}
         response = client.post("/trips", json=body | overrides, headers=headers)
         assert response.status_code == 201, response.text
         return response.json()

@@ -27,10 +27,10 @@ export default function NewTrip() {
 
   return (
     <Screen>
-      <Field label="Numele excursiei" placeholder="ex. Viena de Crăciun" value={name} onChangeText={setName} maxLength={80} />
-      <Field label="Destinația" placeholder="ex. Viena" value={destination} onChangeText={setDestination} maxLength={80} />
+      <Field label="Trip name" placeholder="e.g. Vienna at Christmas" value={name} onChangeText={setName} maxLength={80} />
+      <Field label="Destination" placeholder="e.g. Vienna" value={destination} onChangeText={setDestination} maxLength={80} />
       <PickerField
-        label="Plecarea"
+        label="Departure"
         value={formatDateRange(start, start)}
         onPress={() =>
           pickDate(start, null, iso => {
@@ -39,10 +39,10 @@ export default function NewTrip() {
           })
         }
       />
-      <PickerField label="Întoarcerea" value={formatDateRange(end, end)} onPress={() => pickDate(end, start, setEnd)} />
+      <PickerField label="Return" value={formatDateRange(end, end)} onPress={() => pickDate(end, start, setEnd)} />
       {create.error && <ErrorText>{errorMessage(create.error)}</ErrorText>}
       <Button
-        title="Creează excursia"
+        title="Create trip"
         busy={create.isPending}
         disabled={!ready}
         onPress={() =>

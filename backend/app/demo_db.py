@@ -1,6 +1,6 @@
 """Database side of the demo CLI (app/demo.py): what can't be done over HTTP.
 
-- mark_away: a real member "hasn't opened the app for N days", so „Ce ai ratat" shows on their phone (brief §12 step 6).
+- mark_away: a real member "hasn't opened the app for N days", so "What you missed" shows on their phone (brief §12 step 6).
 - reset_and_seed: wipes the database (as `app.manage reset`) and loads the collective feed (as `app.seed_feed`).
 """
 
@@ -32,7 +32,7 @@ JOIN_MARGIN = timedelta(hours=1)
 
 
 def name_key(name: str) -> str:
-    """„Dănuț " and "danut" are the same person for the CLI: no diacritics, no case, no outer spaces."""
+    """"Zoë " and "zoe" are the same person for the CLI: no diacritics, no case, no outer spaces."""
     decomposed = unicodedata.normalize("NFKD", name.strip().casefold())
     return "".join(char for char in decomposed if not unicodedata.combining(char))
 
@@ -55,7 +55,7 @@ async def mark_away(
     Everyone else is marked as seen now: with their join moved back, they'd get a summary of their own.
     Commits."""
     if days <= 0:
-        raise DemoError("--days trebuie să fie pozitiv [--days must be positive]")
+        raise DemoError("--days must be positive")
     now = now or datetime.now(UTC)
     rows = (
         await session.execute(
@@ -66,13 +66,13 @@ async def mark_away(
         )
     ).all()
     if not rows:
-        raise DemoError(f"Excursia {trip_id} nu există sau nu are membri [trip {trip_id} not found]")
+        raise DemoError(f"Trip {trip_id} not found or it has no members")
     matches = [row for row in rows if name_key(row.name) == name_key(name)]
     names = ", ".join(row.name for row in rows)
     if not matches:
-        raise DemoError(f"Niciun membru „{name}” în excursia {trip_id}. Membri: {names} [no such member]")
+        raise DemoError(f"No member named \"{name}\" in trip {trip_id}. Members: {names}")
     if len(matches) > 1:
-        raise DemoError(f"Mai mulți membri se numesc „{name}” în excursia {trip_id} [name is ambiguous]")
+        raise DemoError(f"Several members are named \"{name}\" in trip {trip_id}")
     user_id, user_name = matches[0]
 
     since = now - timedelta(days=days)

@@ -1,4 +1,4 @@
-"""Who owes whom, in lei (brief §4 module 5). Shared by the expenses feature and „Ce ai ratat".
+"""Who owes whom, in lei (brief §4 module 5). Shared by the expenses feature and "What you missed".
 
 An expense is paid by one member and split into expense_shares, in the expense's own currency;
 the shares of an expense add up to its amount. Balances are converted to lei.
@@ -26,19 +26,19 @@ def to_ron(amount: Decimal, currency: str, eur_to_ron: float) -> Decimal:
 
 def split_cents(total: Decimal, weights: Sequence[Decimal]) -> list[Decimal]:
     """Splits `total` in proportion to `weights`, to the ban, so that the parts add up exactly to it:
-    every part is rounded down, then the bani left over go to the largest remainders (the earlier part
+    every part is rounded down, then the cents left over go to the largest remainders (the earlier part
     wins a tie). split_cents(100, [1, 1, 1]) == [33.34, 33.33, 33.33]."""
-    bani = int(total.quantize(CENT, rounding=ROUND_HALF_UP) * 100)
+    cents = int(total.quantize(CENT, rounding=ROUND_HALF_UP) * 100)
     whole = sum(weights, ZERO)
     if whole <= 0:
         return [ZERO for _ in weights]
     parts: list[int] = []
     remainders: list[Decimal] = []
     for weight in weights:
-        part, remainder = divmod(bani * weight, whole)  # exact: Decimal arithmetic on bani
+        part, remainder = divmod(cents * weight, whole)  # exact: Decimal arithmetic on cents
         parts.append(int(part))
         remainders.append(remainder)
-    leftover = bani - sum(parts)
+    leftover = cents - sum(parts)
     for index in sorted(range(len(parts)), key=remainders.__getitem__, reverse=True)[:leftover]:
         parts[index] += 1
     return [Decimal(part).scaleb(-2) for part in parts]

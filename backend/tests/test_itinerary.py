@@ -72,7 +72,7 @@ def test_items_are_listed_under_every_trip_day_sorted_by_time(client, make_group
     dinner = client.post(
         url,
         json={
-            "title": "  Cină la Figlmüller ",
+            "title": "  Dinner at Figlmüller ",
             "day": "2026-12-19",
             "start_time": "19:30",
             "place_name": "Figlmüller Wollzeile",
@@ -86,7 +86,7 @@ def test_items_are_listed_under_every_trip_day_sorted_by_time(client, make_group
     created = dinner.json()
     assert created == created | {
         "trip_id": trip["id"],
-        "title": "Cină la Figlmüller",
+        "title": "Dinner at Figlmüller",
         "day": "2026-12-19",
         "start_time": "19:30",
         "place_name": "Figlmüller Wollzeile",
@@ -98,7 +98,7 @@ def test_items_are_listed_under_every_trip_day_sorted_by_time(client, make_group
     assert created["created_at"]
 
     market = client.post(url, json={"title": "Christkindlmarkt", "day": "2026-12-19", "start_time": "17:00"}, headers=bogdan)
-    skating = client.post(url, json={"title": "Patinoar", "day": "2026-12-19"}, headers=ana)
+    skating = client.post(url, json={"title": "Ice rink", "day": "2026-12-19"}, headers=ana)
     prater = client.post(url, json={"title": "Prater", "place_name": "  "}, headers=bogdan)
     assert {market.status_code, skating.status_code, prater.status_code} == {201}
     assert prater.json()["place_name"] is None
@@ -106,7 +106,7 @@ def test_items_are_listed_under_every_trip_day_sorted_by_time(client, make_group
 
     plan = itinerary(client, trip, bogdan)
     assert [day["day"] for day in plan["days"]] == TRIP_DAYS  # every day, even the empty ones
-    assert [item["title"] for item in plan["days"][0]["items"]] == ["Christkindlmarkt", "Cină la Figlmüller", "Patinoar"]
+    assert [item["title"] for item in plan["days"][0]["items"]] == ["Christkindlmarkt", "Dinner at Figlmüller", "Ice rink"]
     assert all(day["items"] == [] for day in plan["days"][1:])
     assert [item["title"] for item in plan["unscheduled"]] == ["Prater"]
 
@@ -122,17 +122,17 @@ def test_an_item_can_be_moved_edited_and_deleted(client, make_group):
     assert [i["id"] for i in itinerary(client, trip, ana)["days"][2]["items"]] == [item["id"]]
 
     edited = client.patch(
-        url, json={"title": "Roata din Prater", "place_name": "Wiener Riesenrad", "cost_estimate": 70.333}, headers=ana
+        url, json={"title": "Wheel in the Prater", "place_name": "Wiener Riesenrad", "cost_estimate": 70.333}, headers=ana
     ).json()
     assert edited == edited | {
-        "title": "Roata din Prater",
+        "title": "Wheel in the Prater",
         "place_name": "Wiener Riesenrad",
         "cost_estimate": 70.33,
         "day": "2026-12-21",  # fields that weren't sent stay as they were
         "start_time": "15:00",
     }
 
-    back = client.patch(url, json={"day": None}, headers=ana).json()  # back to „De programat"
+    back = client.patch(url, json={"day": None}, headers=ana).json()  # back to "To schedule"
     assert (back["day"], back["start_time"]) == (None, "15:00")
     assert list(unscheduled_by_id(client, trip, ana)) == [item["id"]]
     assert client.patch(url, json={"start_time": None, "cost_estimate": None}, headers=ana).json() == back | {
@@ -157,8 +157,8 @@ def test_a_day_outside_the_trip_is_rejected(client, make_group, run_db):
     assert (first.status_code, last.status_code) == (201, 201)  # both ends are inside
 
     for response in (
-        client.post(url, json={"title": "Înainte", "day": "2026-12-18"}, headers=ana),
-        client.post(url, json={"title": "După", "day": "2026-12-23"}, headers=ana),
+        client.post(url, json={"title": "Before", "day": "2026-12-18"}, headers=ana),
+        client.post(url, json={"title": "After", "day": "2026-12-23"}, headers=ana),
         client.patch(f"/itinerary/{first.json()['id']}", json={"day": "2027-01-05"}, headers=ana),
         client.post(f"/feed/{clip}/to-itinerary", json={"day": "2026-12-25"}, headers=ana),
     ):
@@ -172,15 +172,15 @@ def test_invalid_input_is_rejected(client, make_group):
     for body in (
         {"title": "   "},
         {"title": "x" * 161},
-        {"title": "Cină", "start_time": "25:00"},
-        {"title": "Cină", "start_time": "18:30:00"},
-        {"title": "Cină", "start_time": "7:30"},
-        {"title": "Cină", "cost_estimate": -1},
-        {"title": "Cină", "lat": 91},
+        {"title": "Dinner", "start_time": "25:00"},
+        {"title": "Dinner", "start_time": "18:30:00"},
+        {"title": "Dinner", "start_time": "7:30"},
+        {"title": "Dinner", "cost_estimate": -1},
+        {"title": "Dinner", "lat": 91},
     ):
         assert client.post(url, json=body, headers=ana).status_code == 422, body
 
-    item = client.post(url, json={"title": "Cină"}, headers=ana).json()
+    item = client.post(url, json={"title": "Dinner"}, headers=ana).json()
     assert client.patch(f"/itinerary/{item['id']}", json={"title": None}, headers=ana).status_code == 422
 
 
@@ -232,7 +232,7 @@ def test_a_clip_goes_to_the_itinerary_with_its_place_coordinates_and_price(clien
         "lng": 16.3573,
         "cost_estimate": 25.0,
         "source": "feed",
-        "day": None,  # waits in „De programat"
+        "day": None,  # waits in "To schedule"
         "start_time": None,
     }
     assert list(unscheduled_by_id(client, trip, ana)) == [added.json()["id"]]
@@ -243,14 +243,20 @@ def test_a_clip_goes_to_the_itinerary_with_its_place_coordinates_and_price(clien
     assert [i["id"] for i in itinerary(client, trip, ana)["days"][1]["items"]] == [scheduled.json()["id"]]
 
 
-def test_a_clip_without_a_known_place_is_called_clip_tiktok(client, make_group, run_db):
+def test_a_clip_without_a_known_place_is_titled_by_its_caption_or_author(client, make_group, run_db):
     trip, (ana,) = make_group("Ana")
-    clip = add_clip(run_db, trip["id"])
+    long_caption = "Best punch of the whole trip, you have to try this one before the crowds arrive in town"
+    captioned = add_clip(run_db, trip["id"], caption=f"  {long_caption}  ", author="@wien")
+    by_author = add_clip(run_db, trip["id"], author="@wien")
+    short = client.post(f"/feed/{captioned}/to-itinerary", headers=ana).json()["title"]
+    assert short.startswith("Best punch of the whole trip") and short.endswith("…") and len(short) <= 60
+    assert client.post(f"/feed/{by_author}/to-itinerary", headers=ana).json()["title"] == "TikTok by @wien"
+    clip = add_clip(run_db, trip["id"], caption="Nice market", author="@wien")
 
     added = client.post(f"/feed/{clip}/to-itinerary", headers=ana)  # no body at all works like {}
     assert added.status_code == 201, added.text
     assert added.json() == added.json() | {
-        "title": "Clip TikTok",
+        "title": "Nice market",
         "place_name": None,
         "lat": None,
         "lng": None,
@@ -276,20 +282,20 @@ def test_only_activity_and_stay_winners_join_the_itinerary(client, make_group, u
     ana_id = user_id(ana)
 
     added = {
-        kind: close_poll(run_db, trip["id"], ana_id, kind=kind, question="Ce alegem?", label=f"Varianta {kind}")
+        kind: close_poll(run_db, trip["id"], ana_id, kind=kind, question="What do we pick?", label=f"Option {kind}")
         for kind in ("activity", "stay", "destination", "dates", "other")
     }
     assert added["destination"] is None and added["dates"] is None and added["other"] is None
     unscheduled = unscheduled_by_id(client, trip, ana)
     assert sorted(unscheduled) == sorted([added["activity"], added["stay"]])
-    assert unscheduled[added["stay"]]["title"] == "Varianta stay"
+    assert unscheduled[added["stay"]]["title"] == "Option stay"
     assert {item["source"] for item in unscheduled.values()} == {"poll"}
 
 
 def test_a_no_winner_adds_nothing(client, make_group, user_id, run_db):
     trip, (ana,) = make_group("Ana")
-    for label in ("Nu", " no ", "NU MERGEM", "Nu, mersi!", "nu vreau"):
-        assert close_poll(run_db, trip["id"], user_id(ana), kind="activity", question="Mergem la operă?", label=label) is None
+    for label in ("No", " no ", "NOPE", "No, thanks!", "no way"):
+        assert close_poll(run_db, trip["id"], user_id(ana), kind="activity", question="Shall we go to the opera?", label=label) is None
     assert itinerary(client, trip, ana)["unscheduled"] == []
 
 
@@ -297,12 +303,12 @@ def test_a_yes_winner_takes_its_title_from_the_question(client, make_group, user
     trip, (ana,) = make_group("Ana")
     ana_id = user_id(ana)
     cases = [
-        ("Mergem la Muzeul Albertina?", "Da", "Muzeul Albertina"),
-        ("mergem la patinoarul de la Rathaus?", " da! ", "Patinoarul de la Rathaus"),
-        ("Mergem cu trăsura prin centru?", "Sigur", "Cu trăsura prin centru"),
-        ("Vrem la Prater?", "YES", "Prater"),
-        ("Muzeul Sisi, da sau nu?", "Da", "Muzeul Sisi"),
-        ("Concert de Crăciun la Stephansdom", "Da, mergem", "Concert de Crăciun la Stephansdom"),
+        ("Shall we go to the Albertina Museum?", "Yes", "Albertina Museum"),
+        ("shall we go to the ice rink at the Rathaus?", " yes! ", "Ice rink at the Rathaus"),
+        ("Shall we take a carriage ride through the center?", "Sure", "Shall we take a carriage ride through the center"),
+        ("Let's go to the Prater?", "YES", "Prater"),
+        ("Sisi Museum, yes or no?", "Yes", "Sisi Museum"),
+        ("Christmas concert at Stephansdom", "Sure thing", "Christmas concert at Stephansdom"),
     ]
     ids = {
         close_poll(run_db, trip["id"], ana_id, kind="activity", question=question, label=label, price=Decimal("30")): title
@@ -317,9 +323,9 @@ def test_a_yes_winner_takes_its_title_from_the_question(client, make_group, user
 def test_other_winners_use_their_label(client, make_group, user_id, run_db):
     trip, (ana,) = make_group("Ana")
     hotel = close_poll(
-        run_db, trip["id"], user_id(ana), kind="stay", question="Unde dormim?", label=" Hotel Sacher ", price=Decimal("900")
+        run_db, trip["id"], user_id(ana), kind="stay", question="Where do we sleep?", label=" Hotel Sacher ", price=Decimal("900")
     )
-    nordsee = close_poll(run_db, trip["id"], user_id(ana), kind="activity", question="Unde mâncăm?", label="Nordsee")
+    nordsee = close_poll(run_db, trip["id"], user_id(ana), kind="activity", question="Where do we eat?", label="Nordsee")
     unscheduled = unscheduled_by_id(client, trip, ana)
     assert unscheduled[hotel] == unscheduled[hotel] | {"title": "Hotel Sacher", "cost_estimate": 900.0, "day": None}
     assert unscheduled[nordsee]["title"] == "Nordsee"  # starts with "No" but isn't a "no"
@@ -331,11 +337,11 @@ def test_a_winner_linked_to_a_clip_takes_the_clip_place(client, make_group, user
     cafe = add_clip(run_db, trip["id"], place_name="Café Central", lat=48.2104, lng=16.3653, price_estimate=Decimal("40"))
     unnamed = add_clip(run_db, trip["id"], lat=48.1857, lng=16.3122)
 
-    from_clip = close_poll(run_db, trip["id"], ana_id, kind="activity", question="Unde bem cafeaua?", label="Da", clip_id=cafe)
+    from_clip = close_poll(run_db, trip["id"], ana_id, kind="activity", question="Where do we have coffee?", label="Yes", clip_id=cafe)
     own_price = close_poll(
-        run_db, trip["id"], ana_id, kind="activity", question="Cafea?", label="Cafeneaua", price=Decimal("55"), clip_id=cafe
+        run_db, trip["id"], ana_id, kind="activity", question="Coffee?", label="The coffee house", price=Decimal("55"), clip_id=cafe
     )
-    no_place = close_poll(run_db, trip["id"], ana_id, kind="stay", question="Unde dormim?", label="Pensiunea", clip_id=unnamed)
+    no_place = close_poll(run_db, trip["id"], ana_id, kind="stay", question="Where do we sleep?", label="The guesthouse", clip_id=unnamed)
 
     unscheduled = unscheduled_by_id(client, trip, ana)
     assert unscheduled[from_clip] == unscheduled[from_clip] | {
@@ -348,7 +354,7 @@ def test_a_winner_linked_to_a_clip_takes_the_clip_place(client, make_group, user
     }
     assert (unscheduled[own_price]["title"], unscheduled[own_price]["cost_estimate"]) == ("Café Central", 55.0)
     assert unscheduled[no_place] == unscheduled[no_place] | {
-        "title": "Pensiunea",  # the clip doesn't know the place: the label is the title
+        "title": "The guesthouse",  # the clip doesn't know the place: the label is the title
         "place_name": None,
         "lat": 48.1857,
         "lng": 16.3122,
@@ -357,10 +363,10 @@ def test_a_winner_linked_to_a_clip_takes_the_clip_place(client, make_group, user
 
 def test_a_very_long_question_still_fits_the_title(client, make_group, user_id, run_db):
     trip, (ana,) = make_group("Ana")
-    question = "Mergem la " + "piața de Crăciun " * 11 + "?"  # 198 characters; a title holds 160
-    item = close_poll(run_db, trip["id"], user_id(ana), kind="activity", question=question, label="Da")
+    question = "Shall we go to " + "the Christmas market " * 8 + "?"  # 184 characters; a title holds 160
+    item = close_poll(run_db, trip["id"], user_id(ana), kind="activity", question=question, label="Yes")
     title = unscheduled_by_id(client, trip, ana)[item]["title"]
-    assert len(title) <= 160 and title.startswith("Piața de Crăciun") and title.endswith("…")
+    assert len(title) <= 160 and title.startswith("Christmas market") and title.endswith("…")
 
 
 # Live updates

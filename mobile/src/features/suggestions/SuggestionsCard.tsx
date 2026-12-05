@@ -17,15 +17,15 @@ function Section({ tripId, userId }: { tripId: number; userId: number }) {
 
   return (
     <Card>
-      <Text accessibilityRole="header" style={local.title}>Sugestii în bugetul grupului</Text>
-      {status.isPending && <Muted>Se încarcă…</Muted>}
+      <Text accessibilityRole="header" style={local.title}>Suggestions within the group budget</Text>
+      {status.isPending && <Muted>Loading…</Muted>}
       {status.isError && <ErrorText>{errorMessage(status.error)}</ErrorText>}
       {data && !ready && <Muted>{notReadyText(data.set_count, data.member_count)}</Muted>}
       {ready && (
         <>
-          {data.range && <Text style={local.range}>Toate încap {data.range.label}</Text>}
-          <Muted>Cazare, activități și locuri de mâncat pe care și le permite toată lumea.</Muted>
-          <Button title="Vezi sugestiile" onPress={() => router.push(`/trip/${tripId}/suggestions`)} />
+          {data.range && <Text style={local.range}>All fit {data.range.label}</Text>}
+          <Muted>Stays, activities and places to eat that everyone can afford.</Muted>
+          <Button title="View suggestions" onPress={() => router.push(`/trip/${tripId}/suggestions`)} />
         </>
       )}
     </Card>

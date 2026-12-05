@@ -1,6 +1,6 @@
 import { api, registerErrorMessages } from '../../api';
 
-registerErrorMessages({ budget_needs_three_members: 'Bugetul anonim se deschide când sunt cel puțin 3 membri.' });
+registerErrorMessages({ budget_needs_three_members: 'The anonymous budget opens when the trip has at least 3 members.' });
 
 export type BudgetStatus = {
   set_count: number;

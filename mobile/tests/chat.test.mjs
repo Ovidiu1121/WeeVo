@@ -21,7 +21,7 @@ test('mergeMessages keeps each message once, oldest first', () => {
 });
 
 test('asMessage accepts only a well-formed live message', () => {
-  const good = message(1, ANA, 'Salut');
+  const good = message(1, ANA, 'Hi');
   assert.equal(asMessage(good), good);
   assert.equal(asMessage(null), null);
   assert.equal(asMessage({ ...good, user: { id: 1 } }), null);
@@ -30,11 +30,11 @@ test('asMessage accepts only a well-formed live message', () => {
 
 test('chatRows names the sender above runs of other people\'s messages and marks new days', () => {
   const messages = [
-    message(1, ANA, 'Mergem?', at(2026, 12, 4, 21, 0)),
-    message(2, ANA, 'Hai', at(2026, 12, 4, 21, 1)),
-    message(3, BOGDAN, 'Da', at(2026, 12, 4, 21, 2)),
-    message(4, BOGDAN, 'Sigur', at(2026, 12, 5, 8, 0)),
-    message(5, ANA, 'Super', at(2026, 12, 5, 8, 1)),
+    message(1, ANA, 'Shall we go?', at(2026, 12, 4, 21, 0)),
+    message(2, ANA, 'Come on', at(2026, 12, 4, 21, 1)),
+    message(3, BOGDAN, 'Yes', at(2026, 12, 4, 21, 2)),
+    message(4, BOGDAN, 'Sure', at(2026, 12, 5, 8, 0)),
+    message(5, ANA, 'Great', at(2026, 12, 5, 8, 1)),
   ];
   const rows = chatRows(messages, BOGDAN.id);
   assert.deepEqual(
@@ -60,9 +60,9 @@ test('localDay and localClock read the local time', () => {
   assert.equal(localClock(stamp), '07:05');
 });
 
-test('previewText says Tu for own messages and shortens long ones', () => {
-  assert.equal(previewText(message(1, ANA, 'Salut!'), ANA.id), 'Tu: Salut!');
-  assert.equal(previewText(message(1, ANA, 'Ne vedem\n  la 5'), BOGDAN.id), 'Ana: Ne vedem la 5');
+test('previewText says You for own messages and shortens long ones', () => {
+  assert.equal(previewText(message(1, ANA, 'Hi!'), ANA.id), 'You: Hi!');
+  assert.equal(previewText(message(1, ANA, 'See you\n  at 5'), BOGDAN.id), 'Ana: See you at 5');
   const long = previewText(message(1, ANA, 'x'.repeat(100)), BOGDAN.id, 10);
   assert.equal(long, `Ana: ${'x'.repeat(9)}…`);
 });

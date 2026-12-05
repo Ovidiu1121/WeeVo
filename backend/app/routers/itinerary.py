@@ -24,8 +24,19 @@ router = APIRouter(tags=["itinerary"])
 
 CENT = Decimal("0.01")
 HH_MM = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
-# Title of a clip added before anyone knows which place it shows.
-UNKNOWN_CLIP_TITLE = "Clip TikTok"
+CLIP_TITLE_MAX = 60
+
+
+def clip_title(clip: FeedItem) -> str:
+    """Title for a clip added to the itinerary: its place, else its caption (trimmed), else "TikTok by @author".
+    The title column is required, so a clip with none of them gets the plain "TikTok clip"."""
+    if clip.place_name:
+        return clip.place_name
+    caption = " ".join((clip.caption or "").split())
+    if caption:
+        return caption if len(caption) <= CLIP_TITLE_MAX else caption[: CLIP_TITLE_MAX - 1].rstrip() + "…"
+    author = (clip.author or "").strip().lstrip("@")
+    return f"TikTok by @{author}" if author else "TikTok clip"
 
 
 def _clock(value: object) -> time:
@@ -65,7 +76,7 @@ class ItineraryItemIn(_ItemFields):
 
 
 class ItineraryItemPatch(_ItemFields):
-    """Only the fields sent change; null clears one (a null day moves the item back to „De programat")."""
+    """Only the fields sent change; null clears one (a null day moves the item back to "To schedule")."""
 
     title: Title | None = None
 
@@ -209,7 +220,7 @@ async def add_clip(
     user: UserDep,
     body: ToItineraryIn | None = None,
 ) -> ItineraryItemOut:
-    """„Adaugă în itinerariu" on a clip of the trip's feed: unscheduled unless the body names a day."""
+    """"Add to itinerary" on a clip of the trip's feed: unscheduled unless the body names a day."""
     clip = await session.get(FeedItem, feed_item_id)
     # Collective-only clips (no trip) and other trips' clips answer like missing ones.
     if clip is None or clip.trip_id is None or await session.get(TripMember, (clip.trip_id, user.id)) is None:
@@ -220,7 +231,7 @@ async def add_clip(
         trip_id=clip.trip_id,
         day=body.day,
         start_time=body.start_time,
-        title=clip.place_name or UNKNOWN_CLIP_TITLE,
+        title=clip_title(clip),
         place_name=clip.place_name,
         lat=clip.lat,
         lng=clip.lng,

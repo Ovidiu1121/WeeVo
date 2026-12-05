@@ -41,7 +41,7 @@ def share(client) -> Callable[[dict, dict[str, str], str], int]:
 def seed(client) -> Callable[[str, str], int]:
     """Puts a clip only in the collective feed of a destination, like `python -m app.seed_feed`."""
 
-    def add(url: str, text: str, destination: str = "Viena") -> int:
+    def add(url: str, text: str, destination: str = "Vienna") -> int:
         service = get_feed_service(client.app)
         ingested = client.portal.call(service.add_link, FeedTarget(None, destination), url, text, None)
         assert ingested is not None
@@ -83,13 +83,13 @@ def test_only_members_read_a_trips_feed(client, group, make_guest):
 
 def test_the_collective_feed_shows_other_groups_and_the_seed_without_private_details(client, group, share, seed):
     ours, (ana,) = group("Ana")
-    theirs, (bogdan,) = group("Bogdan", name="Altă gașcă", destination="Wien, Austria")
+    theirs, (bogdan,) = group("Bogdan", name="Another crew", destination="Wien, Austria")
     budapest, (cora,) = group("Cora", name="Budapesta", destination="Budapesta")
 
     share(ours, ana, f"{VIDEO_A} al nostru")
-    their_a = share(theirs, bogdan, f"{VIDEO_A}?_r=1&share_app_id=1233 Bogdan zice: Ana n-are bani de asta")
+    their_a = share(theirs, bogdan, f"{VIDEO_A}?_r=1&share_app_id=1233 Bogdan says: Ana has no money for this")
     their_b = share(theirs, bogdan, f"{VIDEO_B} Bogdan's secret plan, 15€")
-    seeded_b = seed(VIDEO_B, "Langos la Rathausplatz")
+    seeded_b = seed(VIDEO_B, "Langos at Rathausplatz")
     seeded_c = seed(VIDEO_C, "Karlsplatz Art Advent")
     share(budapest, cora, f"{VIDEO_C} not Vienna")
 
@@ -107,7 +107,7 @@ def test_the_collective_feed_shows_other_groups_and_the_seed_without_private_det
 
     # One per video: the seeded (public) copy wins over the other group's copy.
     assert items["7048247216426945839"]["id"] == seeded_b != their_b
-    assert items["7048247216426945839"]["caption"] == "Langos la Rathausplatz"
+    assert items["7048247216426945839"]["caption"] == "Langos at Rathausplatz"
     assert items["7048247216426945839"]["in_this_trip"] is False
     assert items["6718335390845095173"]["id"] == seeded_c
 
@@ -176,7 +176,7 @@ def test_members_react_to_the_collective_feed_of_their_destination_only(client, 
 
 def test_a_member_confirms_or_corrects_what_the_ai_found(client, group, share):
     trip, (ana, bogdan) = group("Ana", "Bogdan")
-    item_id = share(trip, ana, f"{VIDEO_A} arată super")
+    item_id = share(trip, ana, f"{VIDEO_A} looks great")
     before = feed(client, trip, ana)[0]
     assert before["place_name"] is None and before["confidence"] <= 0.4
 
@@ -227,7 +227,7 @@ def test_a_bare_link_goes_to_the_feed_through_the_same_pipeline(client, group):
     item = created.json()
     assert (item["place_name"], item["price_estimate"], item["added_by_name"]) == ("Weihnachtsdorf Schloss Belvedere", 100.0, "Ana")
 
-    again = client.post(f"/trips/{trip['id']}/feed", json={"url": f"vezi {VIDEO_A}"}, headers=bogdan)
+    again = client.post(f"/trips/{trip['id']}/feed", json={"url": f"look {VIDEO_A}"}, headers=bogdan)
     assert again.status_code == 200
     assert again.json()["id"] == item["id"]
 

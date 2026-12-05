@@ -37,27 +37,27 @@ function PrivateEditor({ tripId, userId, onClose }: Props & { onClose: (saved: b
 
   return (
     <View style={local.actions}>
-      {own.isPending ? <Muted>Se încarcă bugetul tău…</Muted> : own.isError ? (
+      {own.isPending ? <Muted>Loading your budget…</Muted> : own.isError ? (
         <>
           <ErrorText>{errorMessage(own.error)}</ErrorText>
-          <Button title="Reîncearcă" variant="secondary" onPress={() => void own.refetch()} />
+          <Button title="Try again" variant="secondary" onPress={() => void own.refetch()} />
         </>
       ) : (
         <>
           <Field
-            label="Bugetul tău maxim pentru excursie (lei)"
+            label="Your maximum budget for the trip (lei)"
             inputMode="decimal" secureTextEntry={!visible}
             autoCorrect={false} selectTextOnFocus editable={!save.isPending}
-            placeholder="1.500" value={value}
+            placeholder="1,500" value={value}
             onChangeText={text => { setDraft(text); setInputError(null); save.reset(); }}
           />
-          <Button title={visible ? 'Ascunde suma' : 'Arată suma'} variant="secondary" onPress={() => setVisible(!visible)} />
+          <Button title={visible ? 'Hide amount' : 'Show amount'} variant="secondary" onPress={() => setVisible(!visible)} />
           {inputError && <ErrorText>{inputError}</ErrorText>}
           {save.isError && <ErrorText>{errorMessage(save.error)}</ErrorText>}
-          <Button title="Salvează bugetul meu" busy={save.isPending} onPress={submit} />
+          <Button title="Save my budget" busy={save.isPending} onPress={submit} />
         </>
       )}
-      <Button title="Anulează" variant="secondary" disabled={save.isPending} onPress={() => onClose(false)} />
+      <Button title="Cancel" variant="secondary" disabled={save.isPending} onPress={() => onClose(false)} />
     </View>
   );
 }
@@ -78,25 +78,25 @@ function MemberBudget({ tripId, userId }: Props) {
   const data = status.data;
   return (
     <Card>
-      <Text accessibilityRole="header" style={local.title}>Buget anonim</Text>
-      <Muted>Grupul vede câte bugete s-au setat. Suma ta este privată. Serverul o folosește pentru a găsi opțiuni accesibile tuturor.</Muted>
-      {status.isPending && <Muted>Se încarcă…</Muted>}
+      <Text accessibilityRole="header" style={local.title}>Anonymous budget</Text>
+      <Muted>The group sees how many budgets are set. Your amount is private. The server uses it to find options everyone can afford.</Muted>
+      {status.isPending && <Muted>Loading…</Muted>}
       {status.isError && <ErrorText>{errorMessage(status.error)}</ErrorText>}
       {data && (
         <>
-          <Text style={local.count}>{data.set_count}/{data.member_count} bugete setate</Text>
+          <Text style={local.count}>{data.set_count}/{data.member_count} budgets set</Text>
           {data.member_count < data.min_group ? (
-            <Muted>Bugetul anonim se deschide când sunt cel puțin {data.min_group} membri în excursie.</Muted>
+            <Muted>The anonymous budget opens when the trip has at least {data.min_group} members.</Muted>
           ) : (
             <>
-              {data.range ? <Text style={local.range}>Intervalul grupului · {data.range.label}</Text> : (
+              {data.range ? <Text style={local.range}>Group range · {data.range.label}</Text> : (
                 <Muted>{data.set_count >= data.min_group
-                  ? 'Actualizează situația bugetelor pentru a vedea intervalul grupului.'
-                  : `Intervalul grupului este disponibil după ce se setează cel puțin ${data.min_group} bugete.`}</Muted>
+                  ? 'Refresh the budgets to see the group range.'
+                  : `The group range is available once at least ${data.min_group} budgets are set.`}</Muted>
               )}
-              {saved && <Notice>Bugetul tău a fost salvat.</Notice>}
+              {saved && <Notice>Your budget was saved.</Notice>}
               {editing ? <PrivateEditor tripId={tripId} userId={userId} onClose={closeEditor} /> : (
-                <Button title={data.you_set || saved ? 'Modifică bugetul meu' : 'Setează bugetul meu'}
+                <Button title={data.you_set || saved ? 'Change my budget' : 'Set my budget'}
                   onPress={() => { setSaved(false); setEditing(true); }} />
               )}
             </>
@@ -104,7 +104,7 @@ function MemberBudget({ tripId, userId }: Props) {
         </>
       )}
       {!editing && !status.isPending && (
-        <Button title="Actualizează situația bugetelor" variant="secondary" busy={status.isFetching} onPress={() => void status.refetch()} />
+        <Button title="Refresh budgets" variant="secondary" busy={status.isFetching} onPress={() => void status.refetch()} />
       )}
     </Card>
   );

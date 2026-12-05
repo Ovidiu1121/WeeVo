@@ -10,14 +10,14 @@ PollKind = Literal["destination", "dates", "stay", "activity", "other"]
 PollStatus = Literal["open", "closed"]
 Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 OptionLabel = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
-# Fits the Numeric(10, 2) column; stored rounded to bani.
+# Fits the Numeric(10, 2) column; stored rounded to cents.
 Price = Annotated[Decimal, Field(ge=0, lt=Decimal("100000000"))]
 
 
 class OptionIn(BaseModel):
     label: OptionLabel
     price_estimate: Price | None = None
-    # A clip from the trip's feed or the collective feed of its destination ("Fă din asta un vot").
+    # A clip from the trip's feed or the collective feed of its destination ("Make it a vote").
     feed_item_id: int | None = None
 
 

@@ -10,8 +10,8 @@ import { formatMoney, toCents } from '../expenses/money';
 import { digestKey, markSeen, readDigest, type Digest } from './api';
 import { pollChipLabel, sinceLabel, tomorrowChipLabel } from './digestText';
 
-/** „Ce ai ratat": what happened since your last visit, at the top of the trip screen. Shown only when there's
- * news; it stays until you tap „Am înțeles" (opening the trip doesn't count as having read it). */
+/** "What you missed": what happened since your last visit, at the top of the trip screen. Shown only when there's
+ * news; it stays until you tap "Got it" (opening the trip doesn't count as having read it). */
 export function DigestCard({ trip }: { trip: TripDetail }) {
   const userId = useSession().session?.user.id;
   return userId === undefined ? null : <Summary key={`${trip.id}-${userId}`} tripId={trip.id} userId={userId} />;
@@ -37,9 +37,9 @@ function Summary({ tripId, userId }: { tripId: number; userId: number }) {
   const tomorrow = data.tomorrow ? tomorrowChipLabel(data.tomorrow) : null;
 
   return (
-    <View style={styles.card} accessibilityLabel="Ce ai ratat">
+    <View style={styles.card} accessibilityLabel="What you missed">
       <View style={styles.header}>
-        <Text accessibilityRole="header" style={styles.title}>Ce ai ratat</Text>
+        <Text accessibilityRole="header" style={styles.title}>What you missed</Text>
         <Text style={styles.since}>{sinceLabel(data.since)}</Text>
       </View>
       <View style={styles.body}>
@@ -54,17 +54,17 @@ function Summary({ tripId, userId }: { tripId: number; userId: number }) {
               <Chip
                 key={poll.poll_id}
                 label={pollChipLabel(poll.question)}
-                accessibilityLabel={`Votează: ${poll.question}`}
+                accessibilityLabel={`Vote: ${poll.question}`}
                 onPress={() => router.push(`/trip/${tripId}/polls/${poll.poll_id}`)}
               />
             ))}
-            {owe && <Chip label={`Ai de dat ${formatMoney(data.money.owe)}`} onPress={() => router.push(`/trip/${tripId}/expenses`)} />}
-            {owed && <Chip label={`Primești ${formatMoney(data.money.owed_to_you)}`} onPress={() => router.push(`/trip/${tripId}/expenses`)} />}
+            {owe && <Chip label={`You owe ${formatMoney(data.money.owe)}`} onPress={() => router.push(`/trip/${tripId}/expenses`)} />}
+            {owed && <Chip label={`You get ${formatMoney(data.money.owed_to_you)}`} onPress={() => router.push(`/trip/${tripId}/expenses`)} />}
             {tomorrow && <Chip label={tomorrow} onPress={() => router.push(`/trip/${tripId}/itinerary`)} />}
           </View>
         )}
         {seen.isError && <ErrorText>{errorMessage(seen.error)}</ErrorText>}
-        <Button title="Am înțeles" busy={seen.isPending} onPress={() => seen.mutate()} />
+        <Button title="Got it" busy={seen.isPending} onPress={() => seen.mutate()} />
       </View>
     </View>
   );

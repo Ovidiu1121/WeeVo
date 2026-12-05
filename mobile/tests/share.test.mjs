@@ -14,19 +14,19 @@ import { findTikTokUrl } from '../src/tiktok.ts';
 
 const CLIP = 'https://vm.tiktok.com/ZMabc123/';
 // What the TikTok app puts in the Android SEND intent.
-const TIKTOK_SHARE = `Uite ce am găsit pe TikTok! ${CLIP} #cluj`;
+const TIKTOK_SHARE = `Look what I found on TikTok! ${CLIP} #vienna`;
 
 test('sharedText keeps the text and URL payloads, one per line', () => {
   assert.equal(sharedText([{ value: TIKTOK_SHARE, shareType: 'text', mimeType: 'text/plain' }]), TIKTOK_SHARE);
   assert.equal(
     sharedText([
-      { value: '  salut ', shareType: 'text' },
+      { value: '  hello ', shareType: 'text' },
       { value: CLIP, shareType: 'url' },
       { value: 'content://media/1', shareType: 'image' },
       { value: '', shareType: 'text' },
       { value: 42, shareType: 'text' },
     ]),
-    `salut\n${CLIP}`,
+    `hello\n${CLIP}`,
   );
   assert.equal(sharedText([{ value: CLIP }]), CLIP);
   assert.equal(sharedText([]), '');
@@ -39,10 +39,10 @@ test('a TikTok share yields its link; other text has none', () => {
 });
 
 test('shareTarget opens the only trip, asks when there are several, says when there are none', () => {
-  const cluj = { id: 7, name: 'Cluj' };
-  const brasov = { id: 9, name: 'Brașov' };
-  assert.deepEqual(shareTarget([cluj]), { kind: 'chat', tripId: 7 });
-  assert.deepEqual(shareTarget([cluj, brasov]), { kind: 'choose', trips: [cluj, brasov] });
+  const vienna = { id: 7, name: 'Vienna' };
+  const prague = { id: 9, name: 'Prague' };
+  assert.deepEqual(shareTarget([vienna]), { kind: 'chat', tripId: 7 });
+  assert.deepEqual(shareTarget([vienna, prague]), { kind: 'choose', trips: [vienna, prague] });
   assert.deepEqual(shareTarget([]), { kind: 'no_trips' });
 });
 
@@ -64,8 +64,8 @@ test('draftFromParam reads the param the router gives back', () => {
 
 test('withDraft fills an empty input, appends to typed text and never duplicates the link', () => {
   assert.equal(withDraft('', CLIP), CLIP);
-  assert.equal(withDraft('Ce ziceți de ăsta? ', CLIP), `Ce ziceți de ăsta? ${CLIP}`);
-  assert.equal(withDraft(`Uite ${CLIP}`, CLIP), `Uite ${CLIP}`);
+  assert.equal(withDraft('What do you think of this one? ', CLIP), `What do you think of this one? ${CLIP}`);
+  assert.equal(withDraft(`Look ${CLIP}`, CLIP), `Look ${CLIP}`);
   assert.equal(withDraft('ceva', ''), 'ceva');
   assert.equal(withDraft('a'.repeat(MAX_DRAFT_LENGTH), CLIP).length, MAX_DRAFT_LENGTH);
 });

@@ -41,8 +41,8 @@ async def group_budget_cap(session: AsyncSession, trip_id: int) -> Decimal | Non
 
 
 def budget_range_label(cap: Decimal) -> tuple[int, str]:
-    """Rounded, never exact: the cap rounded up past the next step. 760 → (800, "sub 800 lei/persoană");
-    800 → (900, ...). Steps: 100 lei under 2.000, 250 under 5.000, 500 above."""
+    """Rounded, never exact: the cap rounded up past the next step. 760 → (800, "under 800 lei/person");
+    800 → (900, ...). Steps: 100 lei under 2,000, 250 under 5,000, 500 above."""
     step = 100 if cap < 2000 else 250 if cap < 5000 else 500
     upper = (int(cap) // step + 1) * step
-    return upper, f"sub {upper:,} lei/persoană".replace(",", ".")
+    return upper, f"under {upper:,} lei/person"

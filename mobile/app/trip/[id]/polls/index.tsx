@@ -15,18 +15,18 @@ export default function PollsScreen() {
 
   return (
     <Screen refreshControl={<RefreshControl refreshing={polls.isRefetching} onRefresh={() => void polls.refetch()} />}>
-      <Stack.Screen options={{ title: 'Voturi' }} />
-      <Button title="Vot nou" onPress={() => router.push(`/trip/${tripId}/polls/new`)} />
-      {polls.isPending && <Muted>Se încarcă…</Muted>}
+      <Stack.Screen options={{ title: 'Polls' }} />
+      <Button title="New poll" onPress={() => router.push(`/trip/${tripId}/polls/new`)} />
+      {polls.isPending && <Muted>Loading…</Muted>}
       {polls.error && <ErrorText>{errorMessage(polls.error)}</ErrorText>}
       {polls.data?.length === 0 && (
-        <Muted>Încă nu e niciun vot. Pune o întrebare grupului: se închide singur la termen.</Muted>
+        <Muted>No polls yet. Ask the group a question: it closes by itself at the deadline.</Muted>
       )}
-      {open.length > 0 && <SectionTitle>Deschise</SectionTitle>}
+      {open.length > 0 && <SectionTitle>Open</SectionTitle>}
       {open.map(poll => (
         <PollRow key={poll.id} poll={poll} now={now} onPress={() => router.push(`/trip/${tripId}/polls/${poll.id}`)} />
       ))}
-      {closed.length > 0 && <SectionTitle>Închise</SectionTitle>}
+      {closed.length > 0 && <SectionTitle>Closed</SectionTitle>}
       {closed.map(poll => (
         <PollRow key={poll.id} poll={poll} now={now} onPress={() => router.push(`/trip/${tripId}/polls/${poll.id}`)} />
       ))}

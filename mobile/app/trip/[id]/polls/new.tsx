@@ -36,8 +36,8 @@ export default function NewPoll() {
   const anonymousAllowed = memberCount === undefined || canBeAnonymous(memberCount);
   const isAnonymous = anonymous && anonymousAllowed;
   const anonymousHint = anonymousAllowed
-    ? 'Grupul vede doar câți au votat. Totalurile apar când se închide votul, numele niciodată.'
-    : `Votul anonim are nevoie de cel puțin ${MIN_ANONYMOUS_MEMBERS} membri; acum sunteți ${memberCount}. Cu 2 oameni, fiecare ar ști ce a votat celălalt.`;
+    ? 'The group only sees how many voted. Totals appear when the poll closes, names never.'
+    : `An anonymous poll needs at least ${MIN_ANONYMOUS_MEMBERS} members; there are ${memberCount} of you now. With 2 people, each would know what the other voted.`;
 
   const setLabel = (index: number, text: string) => setLabels(current => current.map((label, i) => (i === index ? text : label)));
   const removeLabel = (index: number) => setLabels(current => current.filter((_, i) => i !== index));
@@ -60,29 +60,29 @@ export default function NewPoll() {
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: 'Vot nou' }} />
+      <Stack.Screen options={{ title: 'New poll' }} />
       <Field
-        label="Întrebarea"
-        placeholder="ex. Mergem la Muzeul Albertina?"
+        label="Question"
+        placeholder="e.g. Shall we go to the Albertina Museum?"
         value={question}
         onChangeText={setQuestion}
         maxLength={200}
         multiline
       />
 
-      <ChipGroup label="Despre ce votați?">
+      <ChipGroup label="What are you voting on?">
         {POLL_KINDS.map(item => (
           <Chip key={item.kind} label={item.label} selected={kind === item.kind} onPress={() => setKind(item.kind)} />
         ))}
       </ChipGroup>
 
       <View style={local.options}>
-        <Text style={ui.label}>Variante</Text>
+        <Text style={ui.label}>Options</Text>
         {labels.map((label, index) => (
           <View key={index} style={local.optionRow}>
             <TextInput
-              accessibilityLabel={`Varianta ${index + 1}`}
-              placeholder={`Varianta ${index + 1}`}
+              accessibilityLabel={`Option ${index + 1}`}
+              placeholder={`Option ${index + 1}`}
               placeholderTextColor="#8A9A90"
               value={label}
               onChangeText={text => setLabel(index, text)}
@@ -92,7 +92,7 @@ export default function NewPoll() {
             {labels.length > 2 && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Șterge varianta ${index + 1}`}
+                accessibilityLabel={`Remove option ${index + 1}`}
                 onPress={() => removeLabel(index)}
                 style={({ pressed }) => [local.remove, pressed && local.pressed]}
               >
@@ -103,36 +103,35 @@ export default function NewPoll() {
         ))}
         <View style={local.optionActions}>
           <Chip
-            label="+ Încă o variantă"
+            label="+ Add another option"
             selected={false}
             onPress={() => labels.length < MAX_NEW_POLL_OPTIONS && setLabels([...labels, ''])}
           />
-          <Chip label="Da / Nu" selected={false} onPress={() => setLabels(['Da', 'Nu'])} />
+          <Chip label="Yes / No" selected={false} onPress={() => setLabels(['Yes', 'No'])} />
         </View>
-        {labels.length >= MAX_NEW_POLL_OPTIONS && <Muted>Cel mult {MAX_NEW_POLL_OPTIONS} variante la început; restul se pot adăuga după.</Muted>}
+        {labels.length >= MAX_NEW_POLL_OPTIONS && <Muted>At most {MAX_NEW_POLL_OPTIONS} options to start with; more can be added later.</Muted>}
       </View>
 
       <SwitchRow
-        label="Vot anonim"
+        label="Anonymous poll"
         hint={anonymousHint}
         value={isAnonymous}
         disabled={!anonymousAllowed}
         onChange={setAnonymous}
       />
 
-      <ChipGroup label="Se închide peste">
+      <ChipGroup label="Closes in">
         {DEADLINE_PRESETS.map(item => (
           <Chip key={item.id} label={item.label} selected={preset === item.id} onPress={() => setPreset(item.id)} />
         ))}
       </ChipGroup>
       <Muted>
-        Cine n-a votat primește 3 remindere de la aplicație. La termen votul se închide singur și contează doar voturile
-        date.
+        Anyone who hasn't voted gets 3 reminders from the app. At the deadline the poll closes by itself and only the votes cast count.
       </Muted>
 
       {problem && <ErrorText>{problem}</ErrorText>}
       {create.error && <ErrorText>{errorMessage(create.error)}</ErrorText>}
-      <Button title="Pornește votul" busy={create.isPending} onPress={submit} />
+      <Button title="Start poll" busy={create.isPending} onPress={submit} />
     </Screen>
   );
 }

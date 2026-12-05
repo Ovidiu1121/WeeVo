@@ -35,15 +35,15 @@ export default function PollScreen() {
   if (poll.isPending) {
     return (
       <Screen>
-        <Stack.Screen options={{ title: 'Vot' }} />
-        <Muted>Se încarcă…</Muted>
+        <Stack.Screen options={{ title: 'Poll' }} />
+        <Muted>Loading…</Muted>
       </Screen>
     );
   }
   if (poll.error) {
     return (
       <Screen>
-        <Stack.Screen options={{ title: 'Vot' }} />
+        <Stack.Screen options={{ title: 'Poll' }} />
         <ErrorText>{errorMessage(poll.error)}</ErrorText>
       </Screen>
     );
@@ -63,9 +63,9 @@ export default function PollScreen() {
 
   function submitOption() {
     const label = newLabel.trim();
-    if (!label) return setOptionProblem('Scrie varianta.');
+    if (!label) return setOptionProblem('Enter an option.');
     if (data.options.some(option => labelKey(option.label) === labelKey(label))) {
-      return setOptionProblem('Varianta există deja.');
+      return setOptionProblem('That option already exists.');
     }
     setOptionProblem(null);
     addOption.mutate({ label }, { onSuccess: () => setNewLabel('') });
@@ -73,21 +73,21 @@ export default function PollScreen() {
 
   return (
     <Screen refreshControl={<RefreshControl refreshing={poll.isRefetching} onRefresh={() => void poll.refetch()} />}>
-      <Stack.Screen options={{ title: open ? 'Vot deschis' : 'Vot închis' }} />
+      <Stack.Screen options={{ title: open ? 'Open poll' : 'Closed poll' }} />
       <View style={local.tags}>
         <Tag>{kindLabel(data.kind)}</Tag>
-        <Tag>{data.is_anonymous ? 'Anonim' : 'Public'}</Tag>
+        <Tag>{data.is_anonymous ? 'Anonymous' : 'Public'}</Tag>
       </View>
       <Text accessibilityRole="header" style={local.question}>
         {data.question}
       </Text>
-      <Muted>Propus de {data.created_by_name}</Muted>
+      <Muted>Proposed by {data.created_by_name}</Muted>
 
       <Card>
         {open ? (
-          <View accessible accessibilityLabel={canVote ? `Se închide în ${countdownText(msLeft)}` : 'Votul se închide acum'}>
-            <Text style={local.countdownLabel}>{canVote ? 'Se închide în' : 'Termenul a trecut'}</Text>
-            <Text style={local.countdown}>{canVote ? countdownText(msLeft) : 'Se închide…'}</Text>
+          <View accessible accessibilityLabel={canVote ? `Closes in ${countdownText(msLeft)}` : 'The poll is closing now'}>
+            <Text style={local.countdownLabel}>{canVote ? 'Closes in' : 'Deadline passed'}</Text>
+            <Text style={local.countdown}>{canVote ? countdownText(msLeft) : 'Closing…'}</Text>
           </View>
         ) : (
           <Text accessibilityLiveRegion="polite" style={local.outcome}>
@@ -98,9 +98,9 @@ export default function PollScreen() {
         {open && <Muted>{remindersText(data.reminders_sent)}</Muted>}
       </Card>
 
-      {mode === 'hidden' && <Notice>Rezultatele apar când se închide votul. Până atunci se vede doar câți au votat.</Notice>}
+      {mode === 'hidden' && <Notice>Results appear when the poll closes. Until then you only see how many voted.</Notice>}
 
-      <SectionTitle>{canVote ? (data.my_option_id === null ? 'Alege o variantă' : 'Votul tău') : 'Variante'}</SectionTitle>
+      <SectionTitle>{canVote ? (data.my_option_id === null ? 'Pick an option' : 'Your vote') : 'Options'}</SectionTitle>
       <View accessibilityRole="radiogroup" style={local.options}>
         {data.options.map(option => (
           <OptionRow
@@ -115,15 +115,15 @@ export default function PollScreen() {
       </View>
       {canVote && buttonTitle !== null && <Button title={buttonTitle} busy={vote.isPending} onPress={submitVote} />}
       {canVote && data.my_option_id !== null && buttonTitle === null && (
-        <Muted>Poți schimba votul până la termen: alege altă variantă.</Muted>
+        <Muted>You can change your vote until the deadline: pick another option.</Muted>
       )}
       {vote.error && <ErrorText>{errorMessage(vote.error)}</ErrorText>}
 
       {canVote && (
         <Card>
           <Field
-            label="Adaugă o variantă"
-            placeholder="ex. Prater"
+            label="Add an option"
+            placeholder="e.g. Prater"
             value={newLabel}
             onChangeText={setNewLabel}
             maxLength={120}
@@ -132,16 +132,16 @@ export default function PollScreen() {
           />
           {optionProblem && <ErrorText>{optionProblem}</ErrorText>}
           {addOption.error && <ErrorText>{errorMessage(addOption.error)}</ErrorText>}
-          <Button title="Adaugă" variant="secondary" busy={addOption.isPending} onPress={submitOption} />
+          <Button title="Add" variant="secondary" busy={addOption.isPending} onPress={submitOption} />
         </Card>
       )}
 
       <Muted>
         {data.is_anonymous
-          ? 'Anonim față de grup, nu față de server: serverul știe cine a votat ca să permită un singur vot de persoană și să le trimită remindere celor care n-au votat. Nimeni din grup nu vede ce ai votat; cei care n-au votat apar doar ca număr.'
-          : 'Vot public: toată lumea vede cine ce a votat. Cei care n-au votat apar doar ca număr.'}
+          ? "Anonymous to the group, not to the server: the server knows who voted so it can allow one vote per person and remind those who haven't voted. Nobody in the group sees what you voted; people who haven't voted appear only as a count."
+          : "Public poll: everyone sees who voted for what. People who haven't voted appear only as a count."}
       </Muted>
-      <Muted>La termen votul se închide singur. Contează doar voturile date; la egalitate nu câștigă nimeni.</Muted>
+      <Muted>At the deadline the poll closes by itself. Only votes cast count; in a tie nobody wins.</Muted>
     </Screen>
   );
 }

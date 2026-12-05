@@ -39,7 +39,7 @@ export function hasNotificationPermission(): Promise<boolean> {
   permission ??= (async () => {
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-        name: 'Remindere pentru voturi',
+        name: 'Poll reminders',
         importance: Notifications.AndroidImportance.HIGH,
       });
     }

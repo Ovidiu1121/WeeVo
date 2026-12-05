@@ -6,11 +6,11 @@ from app.destinations import destination_key
 @pytest.mark.parametrize(
     ("destination", "key"),
     [
-        ("Viena", "vienna"),
+        ("Vienna", "vienna"),
         ("Wien, Austria", "vienna"),
         ("VIENNA", "vienna"),
         ("  Budapesta ", "budapest"),
-        ("Brașov", "brasov"),
+        ("Brasov", "brasov"),
         ("Cluj-Napoca", "cluj napoca"),
     ],
 )

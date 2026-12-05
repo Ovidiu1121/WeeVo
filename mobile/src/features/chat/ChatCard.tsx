@@ -16,9 +16,9 @@ export function ChatCard({ trip }: { trip: TripDetail }) {
   return (
     <Card>
       <Text accessibilityRole="header" style={local.title}>Chat</Text>
-      {messages.isPending && <Muted>Se încarcă…</Muted>}
+      {messages.isPending && <Muted>Loading…</Muted>}
       {messages.isError && <ErrorText>{errorMessage(messages.error)}</ErrorText>}
-      {messages.data && !last && <Muted>Niciun mesaj încă. Scrie primul și trimite linkuri TikTok cu idei.</Muted>}
+      {messages.data && !last && <Muted>No messages yet. Write the first one and send TikTok links with ideas.</Muted>}
       {last && session && (
         <View style={local.preview}>
           <Text numberOfLines={2} style={local.previewText}>{previewText(last, session.user.id)}</Text>
@@ -30,7 +30,7 @@ export function ChatCard({ trip }: { trip: TripDetail }) {
           <Button title="Chat" onPress={() => router.push(`/trip/${trip.id}/chat`)} />
         </View>
         <View style={local.button}>
-          <Button title="Feed TikTok" variant="secondary" onPress={() => router.push(`/trip/${trip.id}/feed`)} />
+          <Button title="TikTok feed" variant="secondary" onPress={() => router.push(`/trip/${trip.id}/feed`)} />
         </View>
       </View>
     </Card>

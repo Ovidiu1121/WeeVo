@@ -1,5 +1,6 @@
 """The page behind an invite link: opens the app on the join screen, or shows the code to type."""
 
+from datetime import date
 from html import escape
 
 from fastapi import APIRouter, Request
@@ -12,7 +13,7 @@ from ..models import Trip
 router = APIRouter()
 
 PAGE = """<!doctype html>
-<html lang="ro"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
 <style>
@@ -28,6 +29,17 @@ PAGE = """<!doctype html>
 <body><main>{body}</main></body></html>"""
 
 
+def _date_range(start: date, end: date) -> str:
+    """"19–22 Dec 2026", "28 Nov – 2 Dec 2026", "30 Dec 2026 – 2 Jan 2027"."""
+    if start.year != end.year:
+        return f"{start.day} {start:%b} {start.year} – {end.day} {end:%b} {end.year}"
+    if start.month != end.month:
+        return f"{start.day} {start:%b} – {end.day} {end:%b} {end.year}"
+    if start.day == end.day:
+        return f"{end.day} {end:%b} {end.year}"
+    return f"{start.day}–{end.day} {end:%b} {end.year}"
+
+
 def _page(title: str, body: str, status_code: int = 200) -> HTMLResponse:
     return HTMLResponse(PAGE.format(title=title, body=body), status_code=status_code)
 
@@ -38,18 +50,18 @@ async def invite_page(code: str, request: Request, session: SessionDep) -> HTMLR
     trip = await session.scalar(select(Trip).where(Trip.invite_code == code))
     if trip is None:
         return _page(
-            "Invitație expirată",
-            "<h1>Invitația nu mai e valabilă</h1><p class='muted'>Cere-i organizatorului un link nou.</p>",
+            "Invitation expired",
+            "<h1>This invitation is no longer valid</h1><p class='muted'>Ask the organizer for a new link.</p>",
             status_code=404,
         )
 
     app_link = f"{request.app.state.settings.app_scheme}://join/{code}"
-    dates = f"{trip.start_date:%d.%m} – {trip.end_date:%d.%m.%Y}"
+    dates = f"{_date_range(trip.start_date, trip.end_date)}"
     body = f"""
-      <p class="muted">Ai fost invitat în excursia</p>
+      <p class="muted">You are invited to the trip</p>
       <h1>{escape(trip.name)}</h1>
       <p class="muted">{escape(trip.destination)} · {dates}</p>
-      <a class="button" href="{escape(app_link)}">Deschide în aplicație</a>
-      <p class="muted">Sau deschide aplicația și scrie codul:</p>
+      <a class="button" href="{escape(app_link)}">Open in the app</a>
+      <p class="muted">Or open the app and enter the code:</p>
       <p class="code">{escape(code)}</p>"""
-    return _page(f"Invitație: {escape(trip.name)}", body)
+    return _page(f"Invitation: {escape(trip.name)}", body)

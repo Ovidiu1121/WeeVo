@@ -23,15 +23,15 @@ function pickTime(current: string | null, onPick: (time: string) => void) {
   });
 }
 
-/** Day chips (every trip day plus „De programat") and the time, for adding or moving an item. */
+/** Day chips (every trip day plus "To schedule") and the time, for adding or moving an item. */
 export function DayTimeChooser({ days, day, time, onDay, onTime }: Props) {
   const choices: { value: string | null; label: string }[] = [
     ...days.map(value => ({ value, label: dayHeading(value) })),
-    { value: null, label: 'De programat' },
+    { value: null, label: 'To schedule' },
   ];
   return (
     <View style={local.wrap}>
-      <Text style={local.label}>Ziua</Text>
+      <Text style={local.label}>Day</Text>
       <View style={local.chips}>
         {choices.map(choice => {
           const selected = choice.value === day;
@@ -48,15 +48,15 @@ export function DayTimeChooser({ days, day, time, onDay, onTime }: Props) {
           );
         })}
       </View>
-      <Text style={local.label}>Ora</Text>
+      <Text style={local.label}>Time</Text>
       <View style={local.chips}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={time ? `Ora ${time}. Schimbă ora` : 'Alege ora'}
+          accessibilityLabel={time ? `Time ${time}. Change time` : 'Pick a time'}
           onPress={() => pickTime(time, onTime)}
           style={({ pressed }) => [local.chip, time !== null && local.chipSelected, pressed && local.pressed]}
         >
-          <Text style={[local.chipText, time !== null && local.chipTextSelected]}>{time ?? 'Alege ora'}</Text>
+          <Text style={[local.chipText, time !== null && local.chipTextSelected]}>{time ?? 'Pick a time'}</Text>
         </Pressable>
         {time !== null && (
           <Pressable
@@ -64,7 +64,7 @@ export function DayTimeChooser({ days, day, time, onDay, onTime }: Props) {
             onPress={() => onTime(null)}
             style={({ pressed }) => [local.chip, pressed && local.pressed]}
           >
-            <Text style={local.chipText}>Fără oră</Text>
+            <Text style={local.chipText}>No time</Text>
           </Pressable>
         )}
       </View>

@@ -2,12 +2,12 @@ import { api, registerErrorMessages } from '../../api';
 import type { FeedItem, FeedScope, Reaction } from './feedLogic';
 
 registerErrorMessages({
-  feed_item_not_found: 'Clipul nu mai există sau nu face parte din excursia ta.',
-  not_a_tiktok_link: 'Linkul nu este de pe TikTok.',
-  tiktok_video_unavailable: 'TikTok nu găsește clipul. Poate a fost șters sau e un carusel de poze.',
-  anonymous_needs_3_members: 'Votul anonim se deschide de la 3 membri.',
-  deadline_too_soon: 'Termenul votului e prea aproape.',
-  duplicate_option: 'Există deja o opțiune cu același nume.',
+  feed_item_not_found: "That clip no longer exists or isn't part of your trip.",
+  not_a_tiktok_link: "That link isn't from TikTok.",
+  tiktok_video_unavailable: "TikTok can't find the clip. It may have been deleted or be a photo carousel.",
+  anonymous_needs_3_members: 'Anonymous polls need at least 3 members.',
+  deadline_too_soon: 'The poll deadline is too close.',
+  duplicate_option: 'An option with that name already exists.',
 });
 
 // Under ['trip', id]: the trip screen's live socket refetches them on every event.

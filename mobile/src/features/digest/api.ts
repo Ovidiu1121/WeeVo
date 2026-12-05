@@ -21,10 +21,10 @@ export type Digest = {
 };
 
 // Not under ['trip', id]: the trip screen refetches that on every live event, and each digest may ask the LLM.
-// The digest is read when the trip screen opens and after „Am înțeles".
+// The digest is read when the trip screen opens and after "Got it".
 export const digestKey = (tripId: number, userId: number) => ['digest', tripId, userId];
 
-// For the demo: pretend today is another day (e.g. the day before the trip) to show „Mâine".
+// For the demo: pretend today is another day (e.g. the day before the trip) to show "Tomorrow".
 const DEMO_TODAY = process.env.EXPO_PUBLIC_DEMO_TODAY;
 
 export const readDigest = (tripId: number) =>

@@ -66,15 +66,15 @@ export function ChatScreen({ tripId, incomingDraft = '' }: { tripId: number; inc
       <Stack.Screen options={{ title: 'Chat' }} />
       <KeyboardAvoidingView style={local.screen} behavior="padding" keyboardVerticalOffset={headerHeight}>
         {messages.isPending ? (
-          <View style={local.center}><Muted>Se încarcă mesajele…</Muted></View>
+          <View style={local.center}><Muted>Loading messages…</Muted></View>
         ) : messages.isError && !all ? (
           <View style={local.center}>
             <ErrorText>{errorMessage(messages.error)}</ErrorText>
-            <Button title="Reîncearcă" variant="secondary" onPress={() => void messages.refetch()} />
+            <Button title="Try again" variant="secondary" onPress={() => void messages.refetch()} />
           </View>
         ) : rows.length === 0 ? (
           <View style={local.center}>
-            <Muted>Niciun mesaj încă. Scrie primul!</Muted>
+            <Muted>No messages yet. Write the first one!</Muted>
           </View>
         ) : (
           <FlatList
@@ -89,7 +89,7 @@ export function ChatScreen({ tripId, incomingDraft = '' }: { tripId: number; inc
                 <View style={local.older}>
                   {older.isError && <ErrorText>{errorMessage(older.error)}</ErrorText>}
                   <Button
-                    title="Mesaje mai vechi"
+                    title="Older messages"
                     variant="secondary"
                     busy={older.isPending}
                     onPress={() => all?.[0] && older.mutate(all[0].id)}
@@ -103,8 +103,8 @@ export function ChatScreen({ tripId, incomingDraft = '' }: { tripId: number; inc
           {send.isError && <ErrorText>{errorMessage(send.error)}</ErrorText>}
           <View style={local.inputRow}>
             <TextInput
-              accessibilityLabel="Mesaj"
-              placeholder="Scrie un mesaj…"
+              accessibilityLabel="Message"
+              placeholder="Write a message…"
               placeholderTextColor="#8A9A90"
               multiline
               maxLength={MAX_DRAFT_LENGTH}
@@ -118,16 +118,16 @@ export function ChatScreen({ tripId, incomingDraft = '' }: { tripId: number; inc
             />
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Trimite mesajul"
+              accessibilityLabel="Send message"
               accessibilityState={{ disabled: !text || send.isPending, busy: send.isPending }}
               disabled={!text || send.isPending}
               onPress={() => send.mutate(text)}
               style={({ pressed }) => [local.send, (!text || send.isPending) && local.inactive, pressed && local.pressed]}
             >
-              <Text style={local.sendText}>{send.isPending ? '…' : 'Trimite'}</Text>
+              <Text style={local.sendText}>{send.isPending ? '…' : 'Send'}</Text>
             </Pressable>
           </View>
-          <Text style={local.hint}>Trimite un link TikTok și apare în feed pentru toți.</Text>
+          <Text style={local.hint}>Send a TikTok link and it shows up in the feed for everyone.</Text>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -148,12 +148,12 @@ function MessageRow({ row, tripId, today }: { row: ChatRow; tripId: number; toda
             {hasClip && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Clipul e în feed. Deschide feedul TikTok"
+                accessibilityLabel="The clip is in the feed. Open the TikTok feed"
                 hitSlop={10}
                 onPress={() => router.push(`/trip/${tripId}/feed`)}
                 style={({ pressed }) => [local.chip, pressed && local.pressed]}
               >
-                <Text style={local.chipText}>în feed</Text>
+                <Text style={local.chipText}>in feed</Text>
               </Pressable>
             )}
             <Text style={[local.time, mine && local.mineTime]}>{localClock(message.created_at)}</Text>

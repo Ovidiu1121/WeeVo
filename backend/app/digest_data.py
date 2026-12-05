@@ -1,4 +1,4 @@
-"""The facts behind „Ce ai ratat" (brief §4 module 10, §11): what changed in a trip since a member's last visit.
+"""The facts behind "What you missed" (brief §4 module 10, §11): what changed in a trip since a member's last visit.
 
 Everything here is something the caller may already see in the app. Anonymity (brief §8): no budgets, never
 who voted what, never who hasn't voted (only whether the caller has). The caller's own activity isn't news.
@@ -26,7 +26,7 @@ Money = Annotated[Decimal, PlainSerializer(float, return_type=float, when_used="
 
 
 def local_today() -> date:
-    """Today's date in Romania, where the group lives."""
+    """Today's date in the group's time zone (Europe/Bucharest)."""
     return datetime.now(TRIP_ZONE).date()
 
 
@@ -80,12 +80,12 @@ class DigestFacts(BaseModel):
     counts: Counts
     new_member_names: list[str]
     tomorrow: Tomorrow | None
-    today: date | None = None  # the day „azi"/„mâine" are counted from (the demo may pretend); None: really today
+    today: date | None = None  # the day "today"/"tomorrow" are counted from (the demo may pretend); None: really today
 
     @property
     def has_news(self) -> bool:
         """Something happened since the last visit. Debts and old open polls alone aren't news:
-        once you've said „Am înțeles", the card goes away until something new happens."""
+        once you've said "Got it", the card goes away until something new happens."""
         counts = self.counts
         return bool(
             self.decisions

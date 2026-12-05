@@ -18,15 +18,15 @@ export function FeedCard({ trip }: { trip: TripDetail }) {
 
   return (
     <Card>
-      <Text accessibilityRole="header" style={local.title}>Idei din TikTok</Text>
-      {feed.isPending && <Muted>Se încarcă…</Muted>}
+      <Text accessibilityRole="header" style={local.title}>Ideas from TikTok</Text>
+      {feed.isPending && <Muted>Loading…</Muted>}
       {feed.isError && <ErrorText>{errorMessage(feed.error)}</ErrorText>}
       {feed.data && (
         items.length === 0 ? (
-          <Muted>Trimiteți un link TikTok în chat: clipul apare aici pentru toți, cu locul și prețul găsite de AI.</Muted>
+          <Muted>Send a TikTok link in the chat: the clip shows up here for everyone, with the place and price the AI found.</Muted>
         ) : (
           <>
-            <Text style={local.count}>{clipsLabel(items.length)} de la grup</Text>
+            <Text style={local.count}>{clipsLabel(items.length)} from the group</Text>
             {favourites.length > 0 && (
               <View style={local.list}>
                 {favourites.map(item => (
@@ -40,7 +40,7 @@ export function FeedCard({ trip }: { trip: TripDetail }) {
         )
       )}
       <Button
-        title={items.length > 0 ? 'Deschide feedul' : 'Vezi clipurile despre ' + trip.destination}
+        title={items.length > 0 ? 'Open the feed' : 'See clips about ' + trip.destination}
         onPress={() => router.push(items.length > 0 ? `/trip/${trip.id}/feed` : `/trip/${trip.id}/feed?scope=collective`)}
       />
     </Card>

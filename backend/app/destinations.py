@@ -3,7 +3,7 @@
 import re
 import unicodedata
 
-# Romanian, local and English names of the same city share one key.
+# Local and English names of the same city share one key.
 ALIASES = {
     "viena": "vienna",
     "wien": "vienna",
@@ -19,7 +19,7 @@ ALIASES = {
 
 
 def destination_key(destination: str) -> str:
-    """"Viena", "Wien, Austria" and "VIENNA" → "vienna". Only the part before the first comma counts."""
+    """"Vienna", "Wien, Austria" and "VIENNA" → "vienna". Only the part before the first comma counts."""
     city = destination.split(",")[0]
     ascii_text = unicodedata.normalize("NFKD", city).encode("ascii", "ignore").decode().lower()
     key = " ".join(re.findall(r"[a-z0-9]+", ascii_text))

@@ -63,8 +63,8 @@ def test_net_balances_in_lei_for_every_member(client, make_group, user_id, run_d
     ana, bogdan, cristi = (user_id(h) for h in members)
 
     async def insert(session):
-        dinner = Expense(trip_id=trip["id"], paid_by=ana, amount=Decimal("90"), currency="RON", description="Cină")
-        tickets = Expense(trip_id=trip["id"], paid_by=bogdan, amount=Decimal("10"), currency="EUR", description="Bilete")
+        dinner = Expense(trip_id=trip["id"], paid_by=ana, amount=Decimal("90"), currency="RON", description="Dinner")
+        tickets = Expense(trip_id=trip["id"], paid_by=bogdan, amount=Decimal("10"), currency="EUR", description="Tickets")
         session.add_all([dinner, tickets])
         await session.flush()
         for user in (ana, bogdan, cristi):

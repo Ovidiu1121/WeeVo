@@ -28,7 +28,7 @@ export default function TripScreen() {
 
   useTripLive(id, session?.token, event => {
     if (event.type === 'member_joined') {
-      setNotice(`${String(event.name)} a intrat în excursie.`);
+      setNotice(`${String(event.name)} joined the trip.`);
       void queryClient.invalidateQueries({ queryKey: ['trips'] });
     }
     // Prefix match: refetches the trip and every feature query keyed ['trip', id, ...].
@@ -39,7 +39,7 @@ export default function TripScreen() {
   if (trip.isPending) {
     return (
       <Screen>
-        <Muted>Se încarcă…</Muted>
+        <Muted>Loading…</Muted>
       </Screen>
     );
   }
@@ -68,8 +68,8 @@ export default function TripScreen() {
         {data.members.map(member => (
           <Text key={member.id} style={local.member}>
             {member.name}
-            {member.role === 'owner' ? ' · organizator' : ''}
-            {member.id === session?.user.id ? ' (tu)' : ''}
+            {member.role === 'owner' ? ' · organizer' : ''}
+            {member.id === session?.user.id ? ' (you)' : ''}
           </Text>
         ))}
       </Card>
@@ -88,17 +88,17 @@ export default function TripScreen() {
 function InviteCard({ trip }: { trip: TripDetail }) {
   const share = () =>
     Share.share({
-      message: `Hai cu noi în excursia „${trip.name}”! Intră cu linkul ${trip.invite_url} sau cu codul ${trip.invite_code}.`,
+      message: `Join us on our trip "${trip.name}"! Open the link ${trip.invite_url} or enter the code ${trip.invite_code}.`,
     });
 
   return (
     <Card>
-      <Text style={local.cardTitle}>Invită-ți prietenii</Text>
-      <Muted>Le trimiți linkul și intră cu un tap. Sau le dai codul:</Muted>
-      <Text selectable accessibilityLabel={`Cod ${trip.invite_code.split('').join(' ')}`} style={local.code}>
+      <Text style={local.cardTitle}>Invite your friends</Text>
+      <Muted>Send them the link and they join with one tap. Or give them the code:</Muted>
+      <Text selectable accessibilityLabel={`Code ${trip.invite_code.split('').join(' ')}`} style={local.code}>
         {trip.invite_code}
       </Text>
-      <Button title="Trimite invitația" onPress={() => void share()} />
+      <Button title="Send invitation" onPress={() => void share()} />
     </Card>
   );
 }

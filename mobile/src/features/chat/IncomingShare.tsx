@@ -48,18 +48,18 @@ type Sheet =
 
 const NOT_TIKTOK: Sheet = {
   kind: 'notice',
-  title: 'Nu e un link TikTok',
-  message: 'Trimite un link TikTok: în TikTok apasă Distribuie pe clip și alege aplicația noastră.',
+  title: "That's not a TikTok link",
+  message: 'Send a TikTok link: in TikTok tap Share on the clip and choose our app.',
 };
 const NO_TRIPS: Sheet = {
   kind: 'notice',
-  title: 'Încă n-ai nicio excursie',
-  message: 'Creează o excursie sau intră cu un cod de invitație, apoi trimite din nou clipul din TikTok.',
+  title: 'You have no trips yet',
+  message: 'Create a trip or join with an invite code, then share the clip from TikTok again.',
 };
 const CANT_OPEN: Sheet = {
   kind: 'notice',
-  title: 'Nu am putut deschide chatul',
-  message: 'Deschide excursia și lipește linkul în chat.',
+  title: "Couldn't open the chat",
+  message: 'Open the trip and paste the link in the chat.',
 };
 
 /** Navigates without ever throwing (e.g. before the navigator is ready); false when it failed. */
@@ -120,7 +120,7 @@ function ShareReceiver() {
         }
       })
       .catch((error: unknown) => {
-        setSheet({ kind: 'notice', title: 'Nu am putut încărca excursiile', message: errorMessage(error) });
+        setSheet({ kind: 'notice', title: "Couldn't load your trips", message: errorMessage(error) });
       })
       .finally(clear);
   }, [text, clearSharedPayloads, queryClient]);
@@ -135,18 +135,18 @@ function ShareReceiver() {
             <>
               <Text accessibilityRole="header" style={local.title}>{sheet.title}</Text>
               <Muted>{sheet.message}</Muted>
-              <Button title="Am înțeles" onPress={close} />
+              <Button title="Got it" onPress={close} />
             </>
           ) : (
             <>
-              <Text accessibilityRole="header" style={local.title}>În ce excursie trimiți clipul?</Text>
+              <Text accessibilityRole="header" style={local.title}>Which trip should the clip go to?</Text>
               <Text numberOfLines={1} style={local.link}>{sheet.url}</Text>
               <ScrollView style={local.list} contentContainerStyle={local.listContent}>
                 {sheet.trips.map(trip => (
                   <Pressable
                     key={trip.id}
                     accessibilityRole="button"
-                    accessibilityLabel={`Trimite clipul în chatul excursiei ${trip.name}`}
+                    accessibilityLabel={`Send the clip to the chat of ${trip.name}`}
                     onPress={() => setSheet(go(chatHref(trip.id, sheet.url)) ? null : CANT_OPEN)}
                     style={({ pressed }) => [local.trip, pressed && local.pressed]}
                   >
@@ -154,7 +154,7 @@ function ShareReceiver() {
                   </Pressable>
                 ))}
               </ScrollView>
-              <Button title="Renunță" variant="secondary" onPress={close} />
+              <Button title="Cancel" variant="secondary" onPress={close} />
             </>
           )}
         </View>

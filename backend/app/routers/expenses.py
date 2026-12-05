@@ -1,7 +1,7 @@
 """Expenses and "who owes whom" in lei (brief §4 module 5, §9). P1.
 
 Who paid what, split equally or in custom amounts, in lei or euro; the balances and the transfers
-that settle them come from app/balances.py (shared with „Ce ai ratat"), always in lei.
+that settle them come from app/balances.py (shared with "What you missed"), always in lei.
 """
 
 from datetime import datetime
@@ -156,7 +156,7 @@ async def list_expenses(trip_id: int, request: Request, session: SessionDep, use
 async def add_expense(
     trip_id: int, body: ExpenseIn, request: Request, session: SessionDep, user: UserDep
 ) -> ExpenseOut:
-    """Records who paid and how the amount is split. An equal split gives the leftover bani to the first
+    """Records who paid and how the amount is split. An equal split gives the leftover cents to the first
     participants (by user id): 100 among three is 33.34 + 33.33 + 33.33."""
     await require_member(session, trip_id, user.id)
     members = await trip_members(session, trip_id)

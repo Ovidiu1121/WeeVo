@@ -21,9 +21,14 @@ class Settings(BaseSettings):
     network_enabled: bool = True
     # Expo push notifications (reminders). Tests turn them off.
     push_enabled: bool = True
-    # LLM (brief §11). Without both values the AI falls back to simple rules.
+    # LLM (brief §11). Without a key (or a model) the AI falls back to simple rules.
     gemini_api_key: str | None = None
-    gemini_model: str | None = None
+    gemini_model: str | None = "gemini-4-hydrogen"
+    # Tried in order when the main model fails (comma-separated). Free-tier quotas are per model, so a second
+    # model keeps the AI alive after the first one's daily quota runs out. Empty = no fallback model.
+    gemini_fallback_models: str = "gemini-3.5-flash"
+    # A model that answered "quota exhausted" or "not available" is skipped this long.
+    gemini_cooldown_seconds: float = 900.0
     # Gemini 4 models think before answering. "low" answers in a few seconds and leaves room in the output
     # budget; the model's default sometimes takes 30 s or spends the whole budget thinking. Empty = default.
     gemini_thinking_level: str | None = "low"

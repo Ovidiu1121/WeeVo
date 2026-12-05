@@ -88,7 +88,7 @@ export function PollRow({ poll, now, onPress }: { poll: Poll; now: number; onPre
   const voted = poll.my_option_id !== null;
   const count = votedCountText(poll.voted_count, poll.members);
   const status = open ? `${count} · ${closesInText(poll.deadline, now)}` : count;
-  const outcome = open ? (voted ? 'Ai votat' : 'N-ai votat încă') : outcomeText(poll);
+  const outcome = open ? (voted ? 'You voted' : "You haven't voted yet") : outcomeText(poll);
   return (
     <Pressable
       accessibilityRole="button"
@@ -99,7 +99,7 @@ export function PollRow({ poll, now, onPress }: { poll: Poll; now: number; onPre
       <Card>
         <View style={local.tags}>
           <Tag>{kindLabel(poll.kind)}</Tag>
-          {poll.is_anonymous && <Tag>Anonim</Tag>}
+          {poll.is_anonymous && <Tag>Anonymous</Tag>}
         </View>
         <Text style={local.question}>{poll.question}</Text>
         <Muted>{status}</Muted>
@@ -132,13 +132,13 @@ export function OptionRow({
   const mine = poll.my_option_id === option.id;
   const winner = poll.status === 'closed' && poll.winning_option_id === option.id;
   const details = [
-    option.price_estimate !== null ? `cam ${priceText(option.price_estimate)}` : null,
-    option.feed_item_id !== null ? 'din clipurile TikTok' : null,
-    mine ? 'votul tău' : null,
+    option.price_estimate !== null ? `about ${priceText(option.price_estimate)}` : null,
+    option.feed_item_id !== null ? 'from the TikTok clips' : null,
+    mine ? 'your vote' : null,
   ].filter(Boolean);
-  const votesText = option.votes === null ? '' : option.votes === 1 ? '1 vot' : `${option.votes} voturi`;
+  const votesText = option.votes === null ? '' : option.votes === 1 ? '1 vote' : `${option.votes} votes`;
   const voters = option.voters && option.voters.length > 0 ? option.voters.join(', ') : '';
-  const description = [option.label, ...details, votesText, voters, winner ? 'câștigătoare' : ''].filter(Boolean).join(', ');
+  const description = [option.label, ...details, votesText, voters, winner ? 'winner' : ''].filter(Boolean).join(', ');
 
   return (
     <Pressable

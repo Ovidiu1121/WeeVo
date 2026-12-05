@@ -85,7 +85,7 @@ def option_results(
 
 
 def label_key(label: str) -> str:
-    """Options of one poll must differ ignoring case and extra spaces: "Da" and " da " are the same."""
+    """Options of one poll must differ ignoring case and extra spaces: "Yes" and " yes " are the same."""
     return " ".join(label.split()).casefold()
 
 
@@ -99,10 +99,10 @@ def _round(value: float) -> int:
 
 
 def time_left_text(seconds: float) -> str:
-    """Romanian duration for "se închide în …": "2 min", "3 h", "1 zi", "2 zile", "20 de zile".
+    """Duration for "closes in …": "2 min", "3 h", "1 day", "2 days".
     The same rules as timeLeftText in the app (mobile/src/features/polls/rules.ts)."""
     if seconds < 60:
-        return "mai puțin de un minut"
+        return "less than a minute"
     minutes = _round(seconds / 60)
     if minutes < 60:
         return f"{minutes} min"
@@ -110,11 +110,9 @@ def time_left_text(seconds: float) -> str:
     if hours < 24:
         return f"{hours} h"
     days = _round(seconds / 86400)
-    if days == 1:
-        return "1 zi"
-    return f"{days} de zile" if days % 100 == 0 or days % 100 >= 20 else f"{days} zile"
+    return "1 day" if days == 1 else f"{days} days"
 
 
 def reminder_text(question: str, seconds_left: float) -> tuple[str, str]:
     """Title and body of a reminder notification."""
-    return "Mai ai de votat", f"„{question}” se închide în {time_left_text(seconds_left)}."
+    return "Time to vote", f"\"{question}\" closes in {time_left_text(seconds_left)}."

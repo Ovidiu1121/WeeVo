@@ -17,19 +17,18 @@ class DemoError(Exception):
         self.status = status  # the HTTP status, when the backend answered
 
 
-# The backend's error codes the demo can hit, explained (Romanian first, English in brackets).
+# The backend's error codes the demo can hit, explained.
 ERROR_HINTS = {
-    "invalid_token": "sesiunea simulată nu mai există (baza de date a fost resetată?); rulează din nou `join` "
-    "[session unknown to the server: run `join` again]",
-    "invite_code_not_found": "codul de invitație nu există [invite code not found]",
-    "trip_not_found": "excursia nu există sau membrul nu e în ea [trip not found or not a member]",
-    "budget_needs_three_members": "bugetul anonim cere cel puțin 3 membri [budget needs 3 members]",
-    "poll_closed": "votul s-a închis deja [the poll is closed]",
-    "deadline_too_soon": "termenul trebuie să fie la cel puțin 1 minut [deadline at least 1 minute ahead]",
-    "anonymous_needs_3_members": "votul anonim cere cel puțin 3 membri [anonymous poll needs 3 members]",
-    "duplicate_option": "opțiunile se repetă [duplicate options]",
-    "not_a_member": "plătitorul sau participanții nu sunt în excursie [payer or participant not in the trip]",
-    "feed_item_not_found": "clipul nu există în feed-ul excursiei [clip not in this trip's feed]",
+    "invalid_token": "the simulated session is unknown to the server (was the database reset?); run `join` again",
+    "invite_code_not_found": "invite code not found",
+    "trip_not_found": "trip not found, or the member is not in it",
+    "budget_needs_three_members": "an anonymous budget needs at least 3 members",
+    "poll_closed": "the poll is already closed",
+    "deadline_too_soon": "the deadline must be at least 1 minute ahead",
+    "anonymous_needs_3_members": "an anonymous poll needs at least 3 members",
+    "duplicate_option": "the options repeat",
+    "not_a_member": "the payer or a participant is not in the trip",
+    "feed_item_not_found": "the clip is not in this trip's feed",
 }
 
 
@@ -44,8 +43,8 @@ class DemoApi:
         except httpx.TransportError as error:
             base = str(self.http.base_url) or "(no base URL)"
             raise DemoError(
-                f"Backend-ul nu răspunde la {base}. Pornește uvicorn sau verifică --base-url. "
-                f"[backend not reachable: {error.__class__.__name__}]"
+                f"The backend does not answer at {base}. Start uvicorn or check --base-url. "
+                f"({error.__class__.__name__})"
             ) from error
         if response.status_code >= 400:
             raise DemoError(f"{method} {path} → {response.status_code}: {_explain(response)}", response.status_code)

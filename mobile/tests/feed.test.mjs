@@ -14,20 +14,20 @@ import {
   priceLabel,
 } from '../src/features/feed/feedLogic.ts';
 
-test('prices are shown in lei, or as unknown', () => {
-  assert.equal(priceLabel(null), 'Preț necunoscut');
-  assert.equal(priceLabel(30), '~30 lei/persoană');
-  assert.equal(priceLabel(1200), '~1.200 lei/persoană');
-  assert.equal(formatLei(22.5), '22,5');
-  assert.equal(formatLei(49.75), '49,75');
-  assert.equal(formatLei(1234567), '1.234.567');
+test('prices are shown in lei, or not at all', () => {
+  assert.equal(priceLabel(null), null);
+  assert.equal(priceLabel(30), 'about 30 lei/person');
+  assert.equal(priceLabel(1200), 'about 1,200 lei/person');
+  assert.equal(formatLei(22.5), '22.5');
+  assert.equal(formatLei(49.75), '49.75');
+  assert.equal(formatLei(1234567), '1,234,567');
 });
 
-test('confidence: analysing, confirmed, sure, unsure', () => {
-  assert.equal(confidenceLabel(null), 'AI-ul analizează clipul…');
-  assert.equal(confidenceLabel(1), 'Confirmat de grup');
-  assert.equal(confidenceLabel(0.7), 'Estimare AI · sigur 70%');
-  assert.equal(confidenceLabel(0.3), 'Estimare AI · nesigur (30%)');
+test('confidence: none yet, confirmed, sure, unsure', () => {
+  assert.equal(confidenceLabel(null), null);
+  assert.equal(confidenceLabel(1), 'Confirmed by the group');
+  assert.equal(confidenceLabel(0.7), 'AI estimate · 70% sure');
+  assert.equal(confidenceLabel(0.3), 'AI estimate · unsure (30%)');
 });
 
 test('only the group’s own unsure clips ask for confirmation', () => {
@@ -42,9 +42,9 @@ test('only the group’s own unsure clips ask for confirmation', () => {
 test('the budget comparison uses only the rounded group range', () => {
   assert.equal(budgetFit(null, 800), null);
   assert.equal(budgetFit(30, null), null);
-  assert.equal(budgetFit(40, 800), 'Cam 5% din bugetul grupului.');
-  assert.equal(budgetFit(1, 5000), 'Cam 1% din bugetul grupului.');
-  assert.equal(budgetFit(900, 800), 'Depășește bugetul grupului.');
+  assert.equal(budgetFit(40, 800), 'About 5% of the group budget.');
+  assert.equal(budgetFit(1, 5000), 'About 1% of the group budget.');
+  assert.equal(budgetFit(900, 800), 'Over the group budget.');
 });
 
 test('reactions: optimistic totals, tapping again removes yours', () => {
@@ -61,15 +61,15 @@ test('a poll from a clip: yes/no, anonymous from 3 members, deadline in a day', 
   const now = new Date('2026-12-06T10:00:00Z');
   const body = pollFromClip({ id: 7, place_name: 'Spittelberg', price_estimate: 25 }, 4, now);
   assert.deepEqual(body, {
-    question: 'Mergem la Spittelberg?',
+    question: 'Shall we go to Spittelberg?',
     kind: 'activity',
     is_anonymous: true,
     deadline: '2026-12-07T10:00:00.000Z',
-    options: [{ label: 'Da', feed_item_id: 7, price_estimate: 25 }, { label: 'Nu' }],
+    options: [{ label: 'Yes', feed_item_id: 7, price_estimate: 25 }, { label: 'No' }],
   });
   const small = pollFromClip({ id: 7, place_name: 'Am Hof', price_estimate: null }, 2, now);
   assert.equal(small.is_anonymous, false);
-  assert.deepEqual(small.options[0], { label: 'Da', feed_item_id: 7 });
+  assert.deepEqual(small.options[0], { label: 'Yes', feed_item_id: 7 });
 });
 
 test('new clips never move the page under the viewer’s thumb', () => {
@@ -79,12 +79,12 @@ test('new clips never move the page under the viewer’s thumb', () => {
   assert.deepEqual(arrangeFeed([2, 1], [2], false), { order: [2], pending: 0 }); // a clip disappeared
 });
 
-test('Romanian labels', () => {
+test('English labels', () => {
   assert.equal(clipsLabel(1), '1 clip');
-  assert.equal(clipsLabel(3), '3 clipuri');
-  assert.equal(clipsLabel(20), '20 de clipuri');
-  assert.equal(clipsLabel(0), '0 clipuri');
-  assert.equal(categoryLabel('food'), 'Mâncare');
+  assert.equal(clipsLabel(3), '3 clips');
+  assert.equal(clipsLabel(20), '20 clips');
+  assert.equal(clipsLabel(0), '0 clips');
+  assert.equal(categoryLabel('food'), 'Food');
   assert.equal(categoryLabel('other'), null);
   assert.equal(categoryLabel(null), null);
 });

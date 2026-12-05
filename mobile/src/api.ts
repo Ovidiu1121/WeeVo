@@ -92,20 +92,20 @@ export function liveUrl(tripId: number, token: string): string {
 }
 
 const MESSAGES: Record<string, string> = {
-  network_error: 'Nu ajung la server. Verifică internetul sau dacă backend-ul rulează.',
-  invite_code_not_found: 'Codul nu există. Verifică literele și cifrele.',
-  trip_not_found: 'Excursia nu există sau nu faci parte din ea.',
-  invalid_token: 'Sesiunea a expirat. Intră din nou.',
-  invalid_input: 'Verifică datele introduse.',
+  network_error: "Can't reach the server. Check your internet connection or whether the backend is running.",
+  invite_code_not_found: "That code doesn't exist. Check the letters and digits.",
+  trip_not_found: "That trip doesn't exist or you're not a member of it.",
+  invalid_token: 'Your session has expired. Please sign in again.',
+  invalid_input: 'Please check what you entered.',
 };
 
-/** Each feature registers the Romanian messages for its own error codes. */
+/** Each feature registers the English messages for its own error codes. */
 export function registerErrorMessages(messages: Record<string, string>) {
   Object.assign(MESSAGES, messages);
 }
 
-/** Romanian message for any error thrown by `api`. */
+/** English message for any error thrown by `api`. */
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError && MESSAGES[error.code]) return MESSAGES[error.code];
-  return 'Ceva n-a mers. Încearcă din nou.';
+  return 'Something went wrong. Please try again.';
 }

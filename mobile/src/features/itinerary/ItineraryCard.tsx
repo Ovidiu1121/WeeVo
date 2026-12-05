@@ -17,19 +17,19 @@ export function ItineraryCard({ trip }: { trip: TripDetail }) {
 
   return (
     <Card>
-      <Text accessibilityRole="header" style={local.title}>Itinerariu</Text>
-      {plan.isPending && <Muted>Se încarcă…</Muted>}
+      <Text accessibilityRole="header" style={local.title}>Itinerary</Text>
+      {plan.isPending && <Muted>Loading…</Muted>}
       {plan.isError && <ErrorText>{errorMessage(plan.error)}</ErrorText>}
       {plan.data && !summary && (
-        <Muted>Încă nimic în plan. Câștigătorii voturilor și clipurile din feed ajung aici; poți adăuga și de mână.</Muted>
+        <Muted>Nothing planned yet. Poll winners and clips from the feed end up here; you can also add things by hand.</Muted>
       )}
       {summary && <Text style={local.summary}>{summary}</Text>}
       {next && (
         <Text style={local.next}>
-          Urmează: <Text style={local.nextTitle}>{next.title}</Text> · {whenLabel(next)}
+          Next up: <Text style={local.nextTitle}>{next.title}</Text> · {whenLabel(next)}
         </Text>
       )}
-      <Button title="Vezi itinerariul" onPress={() => router.push(`/trip/${trip.id}/itinerary`)} />
+      <Button title="View itinerary" onPress={() => router.push(`/trip/${trip.id}/itinerary`)} />
     </Card>
   );
 }

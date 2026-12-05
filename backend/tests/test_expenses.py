@@ -14,7 +14,7 @@ def _token(headers: dict[str, str]) -> str:
 
 
 def add(client, trip, headers, **body):
-    response = client.post(f"/trips/{trip['id']}/expenses", json={"description": "Cină"} | body, headers=headers)
+    response = client.post(f"/trips/{trip['id']}/expenses", json={"description": "Dinner"} | body, headers=headers)
     return response
 
 
@@ -37,7 +37,7 @@ def test_equal_split_gives_the_leftover_bani_to_the_first(client, make_group, us
     expense = response.json()
     assert expense["paid_by"] == {"id": user_id(ana), "name": "Ana"}
     assert (expense["amount"], expense["currency"], expense["amount_ron"]) == (100, "RON", 100)
-    assert (expense["description"], expense["split_type"], expense["trip_id"]) == ("Cină", "equal", trip["id"])
+    assert (expense["description"], expense["split_type"], expense["trip_id"]) == ("Dinner", "equal", trip["id"])
     assert shares(expense) == {"Ana": 33.34, "Bogdan": 33.33, "Cristi": 33.33}
 
 
@@ -103,8 +103,8 @@ def test_invalid_amounts_and_descriptions_are_rejected(client, make_group):
 
 def test_balances_add_up_to_zero_and_settle_in_the_fewest_transfers(client, make_group, user_id):
     trip, (ana, bogdan, cristi, dana) = make_group("Ana", "Bogdan", "Cristi", "Dana")
-    add(client, trip, ana, amount=200, description="Cabana")
-    add(client, trip, bogdan, amount=120, description="Cină")
+    add(client, trip, ana, amount=200, description="Cabin")
+    add(client, trip, bogdan, amount=120, description="Dinner")
 
     data = overview(client, trip, dana)
 
@@ -124,19 +124,19 @@ def test_balances_add_up_to_zero_and_settle_in_the_fewest_transfers(client, make
 
 def test_expenses_are_listed_newest_first(client, make_group):
     trip, (ana, bogdan) = make_group("Ana", "Bogdan")
-    for description in ("Benzină", "Cabana", "Cină"):
+    for description in ("Fuel", "Cabin", "Dinner"):
         assert add(client, trip, ana, amount=10, description=description).status_code == 201
 
     data = overview(client, trip, bogdan)
 
-    assert [e["description"] for e in data["expenses"]] == ["Cină", "Cabana", "Benzină"]
+    assert [e["description"] for e in data["expenses"]] == ["Dinner", "Cabin", "Fuel"]
     assert datetime.fromisoformat(data["expenses"][0]["created_at"]).tzinfo is not None
 
 
 def test_euro_expenses_count_in_lei(client, make_group, monkeypatch):
     trip, (ana, bogdan) = make_group("Ana", "Bogdan")
 
-    expense = add(client, trip, bogdan, amount=20, currency="EUR", description="Bilete muzeu").json()
+    expense = add(client, trip, bogdan, amount=20, currency="EUR", description="Museum tickets").json()
 
     assert (expense["amount"], expense["currency"], expense["amount_ron"]) == (20, "EUR", 100)
     assert shares(expense) == {"Ana": 10, "Bogdan": 10}  # shares stay in the expense's currency

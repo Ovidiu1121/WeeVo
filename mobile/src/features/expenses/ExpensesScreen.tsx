@@ -19,7 +19,7 @@ import {
   transferLabel,
 } from './money';
 
-/** All the trip's expenses: where you stand, „Cine cui dă", everyone's balance, and the list. */
+/** All the trip's expenses: where you stand, "Who owes whom", everyone's balance, and the list. */
 export function ExpensesScreen({ tripId }: { tripId: number }) {
   const myId = useSession().session?.user.id;
   const trip = useQuery({ queryKey: ['trip', tripId], queryFn: () => endpoints.trip(tripId) });
@@ -31,27 +31,27 @@ export function ExpensesScreen({ tripId }: { tripId: number }) {
     <Screen
       refreshControl={<RefreshControl refreshing={overview.isRefetching} onRefresh={() => void overview.refetch()} />}
     >
-      <Stack.Screen options={{ title: 'Cheltuieli' }} />
-      {overview.isPending && <Muted>Se încarcă…</Muted>}
+      <Stack.Screen options={{ title: 'Expenses' }} />
+      {overview.isPending && <Muted>Loading…</Muted>}
       {overview.isError && (
         <>
           <ErrorText>{expenseError(overview.error)}</ErrorText>
-          <Button title="Reîncearcă" variant="secondary" onPress={() => void overview.refetch()} />
+          <Button title="Retry" variant="secondary" onPress={() => void overview.refetch()} />
         </>
       )}
       {data && (
         <>
           <View style={styles.summary}>
             <Text style={[styles.position, toCents(data.my_net_ron) < 0 && styles.owe]}>{positionLabel(data.my_net_ron)}</Text>
-            <Muted>Total cheltuit de grup: {formatMoney(data.total_ron)}</Muted>
+            <Muted>Group total spent: {formatMoney(data.total_ron)}</Muted>
           </View>
-          <Button title="Adaugă o cheltuială" onPress={() => router.push(`/trip/${tripId}/expenses/new`)} />
+          <Button title="Add an expense" onPress={() => router.push(`/trip/${tripId}/expenses/new`)} />
 
           {data.expenses.length > 0 && (
             <Card>
-              <Text accessibilityRole="header" style={styles.title}>Cine cui dă</Text>
+              <Text accessibilityRole="header" style={styles.title}>Who owes whom</Text>
               {data.settlements.length === 0 ? (
-                <Muted>Toată lumea e la zi. Nimeni nu datorează nimic.</Muted>
+                <Muted>Everyone is settled up. Nobody owes anything.</Muted>
               ) : (
                 myTransfersFirst(data.settlements, myId).map(transfer => {
                   const mine = transfer.from.id === myId || transfer.to.id === myId;
@@ -62,31 +62,31 @@ export function ExpensesScreen({ tripId }: { tripId: number }) {
                   );
                 })
               )}
-              <Muted>Sumele sunt în lei; așa ajung toți la zi cu cât mai puține transferuri.</Muted>
+              <Muted>Amounts are in lei; this settles everyone up with as few transfers as possible.</Muted>
             </Card>
           )}
 
           {data.expenses.length > 0 && (
             <Card>
-              <Text accessibilityRole="header" style={styles.title}>Solduri</Text>
+              <Text accessibilityRole="header" style={styles.title}>Balances</Text>
               {data.balances.map(balance => (
                 <View key={balance.user.id} style={styles.row} accessible>
                   <Text style={styles.name}>
                     {balance.user.name}
-                    {balance.user.id === myId ? ' (tu)' : ''}
+                    {balance.user.id === myId ? ' (you)' : ''}
                   </Text>
                   <Text style={[styles.amount, toCents(balance.net_ron) < 0 && styles.owe]}>{balanceLabel(balance.net_ron)}</Text>
                 </View>
               ))}
-              <Muted>Plus: grupul îi datorează. Minus: are de dat.</Muted>
+              <Muted>Plus: the group owes them. Minus: they owe the group.</Muted>
             </Card>
           )}
 
           <Text accessibilityRole="header" style={styles.section}>
-            {data.expenses.length === 0 ? 'Încă nicio cheltuială' : 'Toate cheltuielile'}
+            {data.expenses.length === 0 ? 'No expenses yet' : 'All expenses'}
           </Text>
           {data.expenses.length === 0 && (
-            <Muted>Cine plătește ceva pentru grup (cazare, bilete, o cină) o trece aici. Aplicația socotește cine cui dă.</Muted>
+            <Muted>Whoever pays for something for the group (a stay, tickets, a dinner) adds it here. The app works out who owes whom.</Muted>
           )}
           {data.expenses.map(expense => (
             <ExpenseRow
@@ -121,7 +121,7 @@ function ExpenseRow({
     onSettled: () => client.invalidateQueries({ queryKey: expensesKey(tripId) }),
   });
   const myShare = expense.shares.find(share => share.user.id === myId);
-  const paidBy = expense.paid_by.id === myId ? 'tu' : expense.paid_by.name;
+  const paidBy = expense.paid_by.id === myId ? 'you' : expense.paid_by.name;
 
   return (
     <Card>
@@ -131,19 +131,19 @@ function ExpenseRow({
       </View>
       {expense.currency === 'EUR' && <Muted>≈ {formatMoney(expense.amount_ron)}</Muted>}
       <Muted>
-        A plătit {paidBy} · {splitLabel(expense.split_type, expense.shares.length)} · {expenseDate(expense.created_at)}
+        Paid by {paidBy} · {splitLabel(expense.split_type, expense.shares.length)} · {expenseDate(expense.created_at)}
       </Muted>
-      {myShare && <Text style={styles.share}>Partea ta: {formatMoney(myShare.amount, expense.currency)}</Text>}
+      {myShare && <Text style={styles.share}>Your share: {formatMoney(myShare.amount, expense.currency)}</Text>}
       {remove.isError && <ErrorText>{expenseError(remove.error)}</ErrorText>}
       {deletable &&
         (confirming ? (
           <View style={styles.confirm}>
-            <Text style={styles.confirmText}>Ștergi „{expense.description}”? Soldurile se recalculează pentru toți.</Text>
-            <Button title="Da, șterge" busy={remove.isPending} onPress={() => remove.mutate()} />
-            <Button title="Nu, păstreaz-o" variant="secondary" disabled={remove.isPending} onPress={() => setConfirming(false)} />
+            <Text style={styles.confirmText}>Delete "{expense.description}"? Balances are recalculated for everyone.</Text>
+            <Button title="Yes, delete" busy={remove.isPending} onPress={() => remove.mutate()} />
+            <Button title="No, keep it" variant="secondary" disabled={remove.isPending} onPress={() => setConfirming(false)} />
           </View>
         ) : (
-          <Button title="Șterge" variant="secondary" onPress={() => setConfirming(true)} />
+          <Button title="Delete" variant="secondary" onPress={() => setConfirming(true)} />
         ))}
     </Card>
   );

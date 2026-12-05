@@ -73,7 +73,7 @@ async def add_to_feed(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "tiktok_video_unavailable")
     if ingested.created:
         # A video another group (or the seed) already placed keeps that place right away: the app may put it
-        # in a poll or the itinerary as soon as this answer arrives („Toată lumea" → our trip).
+        # in a poll or the itinerary as soon as this answer arrives ("Everyone" → our trip).
         known = await service.known_elsewhere(ingested.item_id)
         if known is not None or not service.network_enabled:
             await service.enrich(target, ingested.item_id, caption, ingested.video.author, known=known)

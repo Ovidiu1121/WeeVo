@@ -24,7 +24,7 @@ export type PagerClip = {
   videoId: string;
   url: string;
   /** Shown on the poster of pages that aren't playing (oEmbed gives no thumbnails anymore). */
-  title: string;
+  title?: string | null;
   subtitle?: string | null;
 };
 
@@ -32,7 +32,7 @@ function playerDocument(videoId: string) {
   const src = 'https://www.tiktok.com/player/v1/' + encodeURIComponent(videoId)
     + '?autoplay=1&force_muted=1&muted=1&controls=0&loop=1&description=1&music_info=0&rel=0';
   return `<!doctype html>
-    <html lang="ro"><head><meta name="viewport" content="width=device-width, initial-scale=1">
+    <html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1">
     <style>html,body,iframe{width:100%;height:100%;margin:0;border:0;background:${colors.screen};overflow:hidden}</style>
     </head><body>
     <script>
@@ -50,14 +50,14 @@ function playerDocument(videoId: string) {
         if (message) window.ReactNativeWebView.postMessage(message);
       });
     </script>
-    <iframe src="${src}" title="Clip TikTok" allow="autoplay; encrypted-media"></iframe></body></html>`;
+    <iframe src="${src}" title="TikTok clip" allow="autoplay; encrypted-media"></iframe></body></html>`;
 }
 
 export async function openOnTikTok(url: string) {
   try {
     await Linking.openURL(url);
   } catch {
-    Alert.alert('Linkul nu s-a putut deschide.', 'Verifică dacă ai un browser disponibil.');
+    Alert.alert("The link couldn't be opened.", 'Check that a browser is available.');
   }
 }
 
@@ -86,14 +86,14 @@ function Player({ clip }: { clip: PagerClip }) {
   if (status === 'error') {
     return (
       <View style={styles.center}>
-        <Text style={styles.errorTitle}>Clipul nu se poate reda aici.</Text>
-        <Text style={styles.errorHint}>Poate a fost șters. Locul găsit rămâne în feed.</Text>
+        <Text style={styles.errorTitle}>This clip can't be played here.</Text>
+        <Text style={styles.errorHint}>It may have been deleted. The place found stays in the feed.</Text>
         <View style={styles.errorActions}>
           <Pressable accessibilityRole="button" style={styles.retry} onPress={() => setStatus('loading')}>
-            <Text style={styles.retryText}>Reîncearcă</Text>
+            <Text style={styles.retryText}>Try again</Text>
           </Pressable>
           <Pressable accessibilityRole="link" style={styles.retryOutline} onPress={() => void openOnTikTok(clip.url)}>
-            <Text style={styles.retryOutlineText}>Deschide în TikTok</Text>
+            <Text style={styles.retryOutlineText}>Open in TikTok</Text>
           </Pressable>
         </View>
       </View>
@@ -132,10 +132,10 @@ function Player({ clip }: { clip: PagerClip }) {
         style={styles.center}
         disabled={status === 'loading'}
         accessibilityRole="button"
-        accessibilityLabel={status === 'playing' ? 'Pune clipul pe pauză' : 'Redă clipul'}
+        accessibilityLabel={status === 'playing' ? 'Pause the clip' : 'Play the clip'}
         onPress={togglePlayback}
       >
-        {status === 'loading' && <ActivityIndicator size="large" color={colors.accent} accessibilityLabel="Se încarcă" />}
+        {status === 'loading' && <ActivityIndicator size="large" color={colors.accent} accessibilityLabel="Loading" />}
         {(status === 'ready' || status === 'paused') && <Text style={styles.playButton}>▶</Text>}
       </Pressable>
     </View>
@@ -145,7 +145,7 @@ function Player({ clip }: { clip: PagerClip }) {
 function Poster({ clip }: { clip: PagerClip }) {
   return (
     <View style={[styles.center, styles.poster]}>
-      <Text style={styles.posterTitle} numberOfLines={4}>{clip.title}</Text>
+      {clip.title ? <Text style={styles.posterTitle} numberOfLines={4}>{clip.title}</Text> : null}
       {clip.subtitle ? <Text style={styles.posterSubtitle}>{clip.subtitle}</Text> : null}
     </View>
   );

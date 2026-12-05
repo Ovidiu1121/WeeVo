@@ -29,13 +29,13 @@ export function WelcomeScreen() {
     <SafeAreaView style={local.screen}>
       <KeyboardAvoidingView behavior="padding" style={local.body}>
         <View style={local.intro}>
-          <Text accessibilityRole="header" style={local.title}>Vacanța grupului, într-un singur loc.</Text>
-          <Text style={local.lead}>Bugetul și voturile rămân anonime față de grup.</Text>
+          <Text accessibilityRole="header" style={local.title}>Your group trip, in one place.</Text>
+          <Text style={local.lead}>Budgets and votes stay anonymous to the group.</Text>
         </View>
         <View style={local.form}>
           <Field
-            label="Cum te cheamă?"
-            placeholder="ex. Ana"
+            label="What's your name?"
+            placeholder="e.g. Anna"
             value={name}
             onChangeText={setName}
             autoFocus
@@ -45,10 +45,10 @@ export function WelcomeScreen() {
             onSubmitEditing={() => void submit()}
           />
           <Text style={local.hint}>
-            Așa te văd ceilalți din excursie. Fără cont și fără parolă: telefonul ține minte cine ești.
+            This is how the others on the trip see you. No account, no password: your phone remembers who you are.
           </Text>
           {error && <ErrorText>{error}</ErrorText>}
-          <Button title="Continuă" onPress={() => void submit()} busy={busy} disabled={!name.trim()} />
+          <Button title="Continue" onPress={() => void submit()} busy={busy} disabled={!name.trim()} />
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

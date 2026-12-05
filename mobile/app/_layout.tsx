@@ -37,10 +37,10 @@ function Navigation() {
           contentStyle: { backgroundColor: colors.paper },
         }}
       >
-        <Stack.Screen name="index" options={{ title: 'Excursiile mele' }} />
-        <Stack.Screen name="new-trip" options={{ title: 'Excursie nouă' }} />
-        <Stack.Screen name="join/index" options={{ title: 'Intră cu un cod' }} />
-        <Stack.Screen name="join/[code]" options={{ title: 'Invitație' }} />
+        <Stack.Screen name="index" options={{ title: 'My trips' }} />
+        <Stack.Screen name="new-trip" options={{ title: 'New trip' }} />
+        <Stack.Screen name="join/index" options={{ title: 'Join with a code' }} />
+        <Stack.Screen name="join/[code]" options={{ title: 'Invite' }} />
         <Stack.Screen name="trip/[id]/index" options={{ title: '' }} />
         <Stack.Screen name="trip/[id]/feed" options={{ headerShown: false }} />
       </Stack>

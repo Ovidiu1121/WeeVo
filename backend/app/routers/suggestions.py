@@ -36,7 +36,7 @@ class SuggestionsOut(BaseModel):
     ready: bool  # at least 3 budgets set
     budgets_set: int
     members: int
-    range_label: str | None  # rounded, e.g. "sub 800 lei/persoană"; never the cap
+    range_label: str | None  # rounded, e.g. "under 800 lei/person"; never the cap
     generated_by: Source
     suggestions: list[Suggestion]
 

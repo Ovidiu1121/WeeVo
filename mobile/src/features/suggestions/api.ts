@@ -3,9 +3,9 @@ import type { CategoryTab, PollDraft, Suggestion, SuggestionsResponse } from './
 
 registerErrorMessages({
   // Poll creation (polls feature), as seen from the suggestions screen.
-  deadline_too_soon: 'Termenul votului e prea aproape. Încearcă din nou.',
-  duplicate_option: 'Două variante au același nume. Alege variante diferite.',
-  anonymous_needs_3_members: 'Votul anonim are nevoie de cel puțin 3 membri.',
+  deadline_too_soon: 'The poll deadline is too close. Try again.',
+  duplicate_option: 'Two options have the same name. Pick different options.',
+  anonymous_needs_3_members: 'An anonymous poll needs at least 3 members.',
 });
 
 // Not under ['trip', tripId]: the trip screen refetches those on every live event, and each
@@ -22,17 +22,17 @@ export const addToItinerary = (tripId: number, suggestion: Suggestion) =>
     body: {
       title: suggestion.title.slice(0, 160),
       place_name: suggestion.place_name ?? undefined,
-      cost_estimate: suggestion.price_estimate_ron,
+      cost_estimate: suggestion.price_estimate_ron ?? undefined,
     },
   });
 
 export const createPoll = (tripId: number, draft: PollDraft) =>
   api<{ id: number }>(`/trips/${tripId}/polls`, { method: 'POST', body: draft });
 
-/** Romanian message for a failed poll; a server without the polls feature answers 404/405. */
+/** English message for a failed poll; a server without the polls feature answers 404/405. */
 export function pollErrorMessage(error: unknown): string {
   if (error instanceof ApiError && (error.status === 404 || error.status === 405) && error.code !== 'trip_not_found') {
-    return 'Voturile nu sunt disponibile încă pe acest server. Adaugă variantele în itinerariu sau încearcă mai târziu.';
+    return 'Polls are not available on this server yet. Add the options to the itinerary or try again later.';
   }
   return errorMessage(error);
 }

@@ -23,7 +23,7 @@ from app.models import Trip, TripMember
 def test_parse_names_strips_and_rejects_duplicates() -> None:
     assert demo.parse_names(" Bogdan, Carla ,") == ["Bogdan", "Carla"]
     with pytest.raises(DemoError):
-        demo.parse_names("Dănuț, danut")
+        demo.parse_names("Zoë, zoe")
     with pytest.raises(DemoError):
         demo.parse_names(" , ")
 
@@ -53,7 +53,7 @@ def test_parse_reaction() -> None:
 
 
 def test_name_key_ignores_case_and_diacritics() -> None:
-    assert name_key(" Ștefănia ") == name_key("stefania")
+    assert name_key(" Zoë ") == name_key("zoe")
 
 
 def _poll(poll_id: int, status: str, created_at: str) -> dict:
@@ -62,7 +62,7 @@ def _poll(poll_id: int, status: str, created_at: str) -> dict:
         "status": status,
         "created_at": created_at,
         "question": f"Q{poll_id}",
-        "options": [{"id": poll_id * 10 + 1, "label": "Da"}, {"id": poll_id * 10 + 2, "label": "Nu, mersi"}],
+        "options": [{"id": poll_id * 10 + 1, "label": "Yes"}, {"id": poll_id * 10 + 2, "label": "No, thanks"}],
     }
 
 
@@ -78,16 +78,16 @@ def test_select_poll_latest_is_newest_open() -> None:
 
 def test_select_option_by_label_or_id() -> None:
     poll = _poll(1, "open", "x")
-    assert demo.select_option(poll, "da")["id"] == 11
-    assert demo.select_option(poll, "nu, MERSI")["id"] == 12
+    assert demo.select_option(poll, "yes")["id"] == 11
+    assert demo.select_option(poll, "no, THANKS")["id"] == 12
     assert demo.select_option(poll, "12")["id"] == 12
-    with pytest.raises(DemoError, match="„Da”"):
-        demo.select_option(poll, "Poate")
+    with pytest.raises(DemoError, match="\"Yes\""):
+        demo.select_option(poll, "Maybe")
 
 
 def test_state_round_trip(tmp_path: Path) -> None:
     path = tmp_path / "s.json"
-    state = State(base_url="http://x", trip_id=4, trip_name="Viena", invite_code="ABC123")
+    state = State(base_url="http://x", trip_id=4, trip_name="Vienna", invite_code="ABC123")
     state.guests.append(demo.Guest("Bogdan", "tok", 2))
     state.save(path)
     loaded = State.load(path)
@@ -124,7 +124,7 @@ def test_sample_messages_give_a_place_and_a_price_without_the_llm() -> None:
     """chat-sample must look good live even when Gemini is down: the rules alone find the place and the price."""
     for author, text in demo.SAMPLE_MESSAGES:
         result = asyncio.run(
-            extract(text=text, author=author, destination="Viena", destination_key="vienna", eur_to_ron=5.0, llm=None)
+            extract(text=text, author=author, destination="Vienna", destination_key="vienna", eur_to_ron=5.0, llm=None)
         )
         assert result.place_name, text
         assert result.price_estimate_ron, text
@@ -137,7 +137,7 @@ def test_unreachable_backend_is_a_clear_error() -> None:
         raise httpx.ConnectError("refused", request=request)
 
     api = DemoApi(httpx.Client(base_url="http://localhost:1", transport=httpx.MockTransport(refuse)))
-    with pytest.raises(DemoError, match="Backend-ul nu răspunde"):
+    with pytest.raises(DemoError, match="The backend does not answer"):
         api.guest("Bogdan")
 
 
@@ -151,10 +151,10 @@ def test_reset_needs_yes(tmp_path: Path) -> None:
 
 
 def test_mark_away_moves_last_seen_and_joins(client, make_group, user_id, run_db) -> None:
-    trip, headers = make_group("Ana", "Bogdan", "Dănuț")
+    trip, headers = make_group("Ana", "Bogdan", "Zoë")
     now = datetime.now(UTC)
-    result = run_db(lambda session: mark_away(session, trip["id"], "danut", 3, now=now))
-    assert result.name == "Dănuț" and result.user_id == user_id(headers[2]) and result.joins_moved == 3
+    result = run_db(lambda session: mark_away(session, trip["id"], "zoe", 3, now=now))
+    assert result.name == "Zoë" and result.user_id == user_id(headers[2]) and result.joins_moved == 3
 
     async def rows(session):
         members = (await session.scalars(select(TripMember).where(TripMember.trip_id == trip["id"]))).all()
@@ -171,13 +171,13 @@ def test_mark_away_moves_last_seen_and_joins(client, make_group, user_id, run_db
     ana = client.get(f"/trips/{trip['id']}/digest", headers=headers[0]).json()
     assert not ana["has_news"]  # the organiser has nothing to catch up on
 
-    # Everyone else's activity since then is „Ce ai ratat"; joining is not news (they were all already there).
-    client.post(f"/trips/{trip['id']}/messages", json={"text": "Am luat biletele"}, headers=headers[1])
+    # Everyone else's activity since then is "What you missed"; joining is not news (they were all already there).
+    client.post(f"/trips/{trip['id']}/messages", json={"text": "I bought the tickets"}, headers=headers[1])
     digest = client.get(f"/trips/{trip['id']}/digest", headers=headers[2]).json()
     assert digest["has_news"] and digest["counts"]["new_messages"] == 1 and digest["counts"]["new_members"] == 0
 
     # Running it again doesn't push the joins further back.
-    assert run_db(lambda session: mark_away(session, trip["id"], "Dănuț", 3)).joins_moved == 0
+    assert run_db(lambda session: mark_away(session, trip["id"], "Zoë", 3)).joins_moved == 0
 
 
 def test_mark_away_unknown_or_bad_input(client, make_group, run_db) -> None:
@@ -204,9 +204,9 @@ def test_demo_flow_happy_path(client, run_db, tmp_path: Path) -> None:
     # Step 2: the organiser (here simulated too) creates the trip; three friends join with the code.
     assert run("new-trip", "--as", "Ana") == 0, lines
     state = State.load(sessions)
-    assert state.trip_name == "Viena, 19–22 decembrie" and state.guests[0].role == "owner"
+    assert state.trip_name == "Vienna, 19–22 Dec" and state.guests[0].role == "owner"
     assert run("join", state.invite_code.lower(), "--names", "Bogdan, Carla,Dana") == 0, lines
-    assert "4 membri" in lines[-2]
+    assert "4 members" in lines[-2]
     state = State.load(sessions)
     assert [g.name for g in state.guests] == ["Ana", "Bogdan", "Carla", "Dana"]
     ana, dana = (f"Bearer {g.token}" for g in (state.guests[0], state.guests[3]))
@@ -217,13 +217,13 @@ def test_demo_flow_happy_path(client, run_db, tmp_path: Path) -> None:
     assert State.load(sessions).guest("Bogdan").token == state.guest("Bogdan").token
 
     # Step 3: budgets; amounts must match the members.
-    assert run("budgets", "--amounts", "900") == 1 and "4 membri simulați" in lines[-1]
+    assert run("budgets", "--amounts", "900") == 1 and "4 simulated members" in lines[-1]
     assert run("budgets", "--as", "Bogdan,Carla", "--amounts", "900,1500") == 0, lines
-    assert "2/4 bugete setate" in lines[-1]
-    assert lines[0] == "[ok] Bogdan și-a setat bugetul în secret [budget set]"  # the jury may see this window
+    assert "2/4 budgets set" in lines[-1]
+    assert lines[0] == "[ok] Bogdan set their budget in secret"  # the jury may see this window
     assert not any("900" in line or "1500" in line for line in lines)
     assert run("budgets", "--as", "Ana,Dana", "--amounts", "1.200,1000") == 0, lines
-    assert "4/4 bugete setate; grupul:" in lines[-1]
+    assert "4/4 budgets set; group:" in lines[-1]
 
     # Step 4: TikTok links in the chat reach the feed with the place and price; reactions are totals only.
     assert run("chat-sample", "--as", "Bogdan,Carla") == 0, lines
@@ -232,35 +232,35 @@ def test_demo_flow_happy_path(client, run_db, tmp_path: Path) -> None:
     assert len(feed) == 3
     spittelberg = next(item for item in feed if item["place_name"] and "Spittelberg" in item["place_name"])
     assert spittelberg["price_estimate"] == 30.0  # 6€ at 5 lei
-    assert run("chat", "--as", "Carla", "Uitați și asta", "--clip", "5") == 0, lines
+    assert run("chat", "--as", "Carla", "Check this out too", "--clip", "5") == 0, lines
     assert run("react", "--item", str(spittelberg["id"])) == 0, lines
     assert "Total: 4 👍, 0 👎" in lines[-1]
 
     # Step 5: an anonymous 2-minute poll; everyone but Dana (the "away" phone) votes.
-    assert run("poll", "--as", "Bogdan", "Muzeul Albertina, da sau nu?", "--minutes", "2") == 0, lines
-    assert run("vote", "--as", "Carla", "--option", "Poate") == 1 and "„Da”, „Nu”" in lines[-1]
-    assert run("vote-all", "--option", "da", "--except", "Dana") == 0, lines
-    assert "3/4 au votat; 1 încă nu" in lines[-1]
+    assert run("poll", "--as", "Bogdan", "Albertina Museum, yes or no?", "--minutes", "2") == 0, lines
+    assert run("vote", "--as", "Carla", "--option", "Maybe") == 1 and "\"Yes\", \"No\"" in lines[-1]
+    assert run("vote-all", "--option", "yes", "--except", "Dana") == 0, lines
+    assert "3/4 voted; 1 haven't yet" in lines[-1]
 
     # Step 6 material: an expense, tomorrow's plan, Dana away for 3 days.
-    assert run("expense", "--as", "Bogdan", "Cazare", "1200", "--split", "equal") == 0, lines
-    assert "împărțit egal la 4" in lines[-1]
+    assert run("expense", "--as", "Bogdan", "Accommodation", "1200", "--split", "equal") == 0, lines
+    assert "split equally between 4" in lines[-1]
     assert run("plan", "--as", "Carla", "Christkindlmarkt am Rathausplatz", "--day", "2026-12-19", "--time", "18:00") == 0
     assert run("away", "--name", "dana", "--days", "3") == 0, lines
 
     digest = client.get(f"/trips/{trip_id}/digest", params={"today": "2026-12-18"}, headers={"Authorization": dana}).json()
     assert digest["has_news"]
     assert digest["money"]["owe"] == 300.0
-    assert [p["question"] for p in digest["open_polls"]] == ["Muzeul Albertina, da sau nu?"]
+    assert [p["question"] for p in digest["open_polls"]] == ["Albertina Museum, yes or no?"]
     assert digest["counts"]["new_members"] == 0 and digest["counts"]["new_feed_items"] == 4
     assert digest["tomorrow"]["items"][0]["title"] == "Christkindlmarkt am Rathausplatz"
     since = datetime.fromisoformat(digest["since"])
     assert timedelta(days=3) <= datetime.now(UTC) - since < timedelta(days=3, minutes=1)
 
     assert run("digest", "--as", "Dana", "--today", "2026-12-18") == 0, lines
-    assert lines[0].startswith("„Ce ai ratat” pentru Dana") and len(lines) > 1
+    assert lines[0].startswith("\"What you missed\" for Dana") and len(lines) > 1
     assert run("status") == 0, lines
-    assert any("Vot" in line and "3/4 au votat" in line for line in lines)
+    assert any("Poll" in line and "3/4 voted" in line for line in lines)
     assert any("Weihnachtsmarkt am Spittelberg, 30 lei" in line for line in lines)
 
     # Sessions are plain JSON with the tokens (gitignored file in backend/).
@@ -272,7 +272,7 @@ def test_errors_exit_non_zero(client, tmp_path: Path) -> None:
     argv = ["--sessions", str(tmp_path / "s.json")]
     assert main([*argv, "join", "ZZZZZZ", "--names", "Bogdan"], http=client, out=lines.append) == 1
     assert "invite_code_not_found" in lines[-1]
-    assert main([*argv, "chat", "--as", "Bogdan", "salut"], http=client, out=lines.append) == 1
+    assert main([*argv, "chat", "--as", "Bogdan", "hello"], http=client, out=lines.append) == 1
     assert "join" in lines[-1]
 
 
@@ -282,5 +282,5 @@ def test_reset_demo_wipes_and_seeds(database_url: str, tmp_path: Path) -> None:
     lines: list[str] = []
     argv = ["--sessions", str(sessions), "reset-demo", "--yes", "--offline", "--database-url", database_url]
     assert main(argv, http=httpx.Client(), out=lines.append) == 0, lines
-    assert "38 clipuri adăugate" in lines[1]
+    assert "38 clips added" in lines[1]
     assert not sessions.exists()

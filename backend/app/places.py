@@ -51,7 +51,7 @@ VIENNA: tuple[KnownPlace, ...] = (
         "activity",
         48.2085,
         16.3727,
-        ("stephansplatz", "stephansdom", "st. stephan", "sf. stefan", "sfantul stefan"),
+        ("stephansplatz", "stephansdom", "st. stephan", "st stephen", "saint stephen"),
     ),
     KnownPlace("Wintermarkt am Riesenradplatz (Prater)", "Vienna", "activity", 48.2166, 16.3958, ("prater", "riesenrad")),
     KnownPlace(
@@ -71,7 +71,7 @@ VIENNA: tuple[KnownPlace, ...] = (
 
 
 def normalize(text: str) -> str:
-    """Lowercase, without diacritics: "Schönbrunn" → "schonbrunn", "Ștefan" → "stefan"."""
+    """Lowercase, without diacritics: "Schönbrunn" → "schonbrunn", "Stefan" → "stefan"."""
     text = text.replace("ß", "ss").replace("ẞ", "ss")
     return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
 

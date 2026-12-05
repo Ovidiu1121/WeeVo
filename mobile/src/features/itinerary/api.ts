@@ -2,8 +2,8 @@ import { api, registerErrorMessages } from '../../api';
 import type { Plan, PlanItem } from './planText';
 
 registerErrorMessages({
-  itinerary_item_not_found: 'Activitatea nu mai există. Poate a șters-o altcineva.',
-  day_outside_trip: 'Ziua aleasă nu face parte din excursie.',
+  itinerary_item_not_found: 'That activity no longer exists. Someone may have deleted it.',
+  day_outside_trip: 'The chosen day is not part of the trip.',
 });
 
 /** Under ['trip', id] so the trip screen's live socket refetches it on every event. */

@@ -23,9 +23,9 @@ export function PollsCard({ trip }: { trip: TripDetail }) {
   return (
     <Card>
       <Text accessibilityRole="header" style={local.title}>
-        Voturi
+        Polls
       </Text>
-      {polls.isPending && <Muted>Se încarcă…</Muted>}
+      {polls.isPending && <Muted>Loading…</Muted>}
       {polls.error && <ErrorText>{errorMessage(polls.error)}</ErrorText>}
       {polls.data && (
         <Muted>
@@ -35,8 +35,8 @@ export function PollsCard({ trip }: { trip: TripDetail }) {
       )}
       {toCast !== '' && <Text style={local.toCast}>{toCast}</Text>}
       <View style={local.actions}>
-        <Button title="Vezi voturile" variant="secondary" onPress={() => router.push(`/trip/${trip.id}/polls`)} />
-        <Button title="Vot nou" onPress={() => router.push(`/trip/${trip.id}/polls/new`)} />
+        <Button title="View polls" variant="secondary" onPress={() => router.push(`/trip/${trip.id}/polls`)} />
+        <Button title="New poll" onPress={() => router.push(`/trip/${trip.id}/polls/new`)} />
       </View>
     </Card>
   );
