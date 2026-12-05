@@ -1,7 +1,7 @@
 # PROGRESS: group trip app (PoliHack Cluj)
 
 Last updated: 2026-12-05 (Saturday). Judging: Sunday 2026-12-06.
-Status: **steps 1 and 2 done in code (backend tested; app typechecks and bundles). Nothing has been tried on a phone yet: the team sets up the phones later. Steps 3–6 run in parallel, one agent each in its own git worktree: A = budget + itinerary (steps 3 and 6), B = polls with deadlines and reminders (step 4), C = chat + TikTok feed (step 5). Each feature owns its own files (`backend/app/routers/<feature>.py`, `mobile/src/features/<feature>/`, its screens), so the merges stay small.**
+Status: **steps 1 and 2 done in code (backend tested; app typechecks and bundles). Nothing has been tried on a phone yet: the team sets up the phones later. Six agents work in parallel, each in its own git worktree under `C:\Users\stefy\weevo-worktrees\` (outside OneDrive), on its own branch: A = budget + itinerary (steps 3 and 6, `feature/budget-itinerary`), B = polls with deadlines and reminders (step 4, `feature/polls`), C = chat + TikTok feed (step 5, `feature/chat-feed`), D = expenses (P1, `feature/expenses`), E = „Ce ai ratat" (P1, `feature/digest`), F = AI suggestions within the budget (P1, `feature/suggestions`). Each feature owns its own files (`backend/app/routers/<feature>.py`, `mobile/src/features/<feature>/`, its screens); shared files changed only on main. Each branch is reviewed, merged into main and tested together when its agent finishes.**
 
 - Source of truth: [Group_trip_app_prompt_final.md](Group_trip_app_prompt_final.md) (product, MVP scope, data model, API, anonymity rules). This file only tracks progress.
 - Rules from the brief: P0 → P1 → P2, strictly. Finish one feature before starting the next. Any change to the stack, data model or API goes into the brief first, then into code.
@@ -52,7 +52,8 @@ Checked 2026-12-05 on 3 public clips: `https://www.tiktok.com/oembed?url=...` re
 | Demo destination: the Vienna Christmas markets. The team sends the TikTok links | Team, 2026-12-05; brief §6, §10, §12, §15 |
 | LLM: probably Gemini 4 Hydrogen (exact model ID and key still to confirm) | Team, 2026-12-05; brief §7, §15 |
 | TikToks reach the app through the trip's chat: a link sent in the chat appears in the trip's feed for everyone; the text next to it goes to the AI. A simple chat is now P0 | Team, 2026-12-05; brief §4, §5, §10, §11 |
-| Demo TikTok links: in the team's Google Doc (Drive). To load them: paste them into `backend/seed/vienna_links.txt` (one per line) | Team, 2026-12-05 |
+| Demo TikTok links: 48 short links from the team (2026-12-05). Checked: 38 are videos that oEmbed accepts (they play); 10 are photo slideshows (`/photo/`), which TikTok doesn't let us embed, so the feed skips them; 1 slideshow was listed twice. They go into `backend/seed/vienna_links.txt` once the feed is merged | Team, 2026-12-05 |
+| Shared LLM helper `backend/app/llm.py`: Gemini (google-genai) when `GEMINI_API_KEY` and `GEMINI_MODEL` are set in `backend/.env`; otherwise every AI feature uses its rule-based fallback | 2026-12-05 |
 
 ## 3. Open decisions
 
