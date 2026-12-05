@@ -9,6 +9,7 @@ import { ChatCard } from '../../../src/features/chat/ChatCard';
 import { DigestCard } from '../../../src/features/digest/DigestCard';
 import { handleFeatureEvent } from '../../../src/features/events';
 import { ExpensesCard } from '../../../src/features/expenses/ExpensesCard';
+import { FeedCard } from '../../../src/features/feed/FeedCard';
 import { ItineraryCard } from '../../../src/features/itinerary/ItineraryCard';
 import { PollsCard } from '../../../src/features/polls/PollsCard';
 import { SuggestionsCard } from '../../../src/features/suggestions/SuggestionsCard';
@@ -76,6 +77,7 @@ export default function TripScreen() {
       <BudgetCard trip={data} />
       <SuggestionsCard trip={data} />
       <ChatCard trip={data} />
+      <FeedCard trip={data} />
       <PollsCard trip={data} />
       <ItineraryCard trip={data} />
       <ExpensesCard trip={data} />

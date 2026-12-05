@@ -4,6 +4,7 @@ import { onBudgetEvent } from './budget/events';
 import { onChatEvent } from './chat/events';
 import { onDigestEvent } from './digest/events';
 import { onExpensesEvent } from './expenses/events';
+import { onFeedEvent } from './feed/events';
 import { onItineraryEvent } from './itinerary/events';
 import { onPollsEvent } from './polls/events';
 import { onSuggestionsEvent } from './suggestions/events';
@@ -21,6 +22,7 @@ export function handleFeatureEvent(event: LiveEvent, context: FeatureEventContex
   onBudgetEvent(event, context);
   onPollsEvent(event, context);
   onChatEvent(event, context);
+  onFeedEvent(event, context);
   onItineraryEvent(event, context);
   onExpensesEvent(event, context);
   onDigestEvent(event, context);

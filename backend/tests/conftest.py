@@ -59,3 +59,44 @@ def make_trip(client: TestClient) -> Callable[..., dict]:
         return response.json()
 
     return make
+
+
+@pytest.fixture
+def make_group(client: TestClient, make_guest: Callable[[str], dict[str, str]], make_trip: Callable[..., dict]):
+    """make_group("Ana", "Bogdan", "Cristi"): a trip created by the first name and joined by the others.
+    Returns (trip, [Authorization headers in the same order]). Trip fields can be overridden by keyword."""
+
+    def make(*names: str, **trip_overrides: str) -> tuple[dict, list[dict[str, str]]]:
+        headers = [make_guest(name) for name in names]
+        trip = make_trip(headers[0], **trip_overrides)
+        for member in headers[1:]:
+            response = client.post("/trips/join", json={"invite_code": trip["invite_code"]}, headers=member)
+            assert response.status_code == 200, response.text
+        return trip, headers
+
+    return make
+
+
+@pytest.fixture
+def user_id(client: TestClient) -> Callable[[dict[str, str]], int]:
+    """The user id behind an Authorization header."""
+
+    def get(headers: dict[str, str]) -> int:
+        return client.get("/me", headers=headers).json()["id"]
+
+    return get
+
+
+@pytest.fixture
+def run_db(client: TestClient):
+    """run_db(fn): awaits fn(session) on the app's event loop with a fresh session and returns its result.
+    For tests that insert rows directly or move time (e.g. last_seen_at three days ago). fn commits itself."""
+
+    def run(fn):
+        async def call():
+            async with client.app.state.sessionmaker() as session:
+                return await fn(session)
+
+        return client.portal.call(call)
+
+    return run

@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ApiError } from '../src/api';
+import { IncomingShare } from '../src/features/chat/IncomingShare';
 import { SessionProvider, useSession } from '../src/session';
 import { colors } from '../src/theme';
 import { WelcomeScreen } from '../src/WelcomeScreen';
@@ -24,22 +25,26 @@ function Navigation() {
   // No guest session yet: ask for a name first. An invite link opened meanwhile stays the current route.
   if (!session) return <WelcomeScreen />;
   return (
-    <Stack
-      screenOptions={{
-        headerStyle: { backgroundColor: colors.paper },
-        headerTintColor: colors.ink,
-        headerShadowVisible: false,
-        headerTitleStyle: { fontWeight: '700' },
-        contentStyle: { backgroundColor: colors.paper },
-      }}
-    >
-      <Stack.Screen name="index" options={{ title: 'Excursiile mele' }} />
-      <Stack.Screen name="new-trip" options={{ title: 'Excursie nouă' }} />
-      <Stack.Screen name="join/index" options={{ title: 'Intră cu un cod' }} />
-      <Stack.Screen name="join/[code]" options={{ title: 'Invitație' }} />
-      <Stack.Screen name="trip/[id]/index" options={{ title: '' }} />
-      <Stack.Screen name="trip/[id]/feed" options={{ headerShown: false }} />
-    </Stack>
+    <>
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: colors.paper },
+          headerTintColor: colors.ink,
+          headerShadowVisible: false,
+          headerTitleStyle: { fontWeight: '700' },
+          contentStyle: { backgroundColor: colors.paper },
+        }}
+      >
+        <Stack.Screen name="index" options={{ title: 'Excursiile mele' }} />
+        <Stack.Screen name="new-trip" options={{ title: 'Excursie nouă' }} />
+        <Stack.Screen name="join/index" options={{ title: 'Intră cu un cod' }} />
+        <Stack.Screen name="join/[code]" options={{ title: 'Invitație' }} />
+        <Stack.Screen name="trip/[id]/index" options={{ title: '' }} />
+        <Stack.Screen name="trip/[id]/feed" options={{ headerShown: false }} />
+      </Stack>
+      {/* Links shared from TikTok into the app (chat feature). */}
+      <IncomingShare />
+    </>
   );
 }
 

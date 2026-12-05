@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from .config import Settings, get_settings
 from .db import make_engine, make_sessionmaker
 from .live import LiveHub
-from .routers import auth, budget, chat, digest, expenses, invite, itinerary, live, polls, suggestions, trips
+from .routers import auth, budget, chat, digest, expenses, feed, invite, itinerary, live, polls, suggestions, trips
 from .scheduler import start_scheduler, stop_scheduler
 
 
@@ -28,7 +28,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Group Trip API", version="0.1.0", lifespan=lifespan)
     app.state.settings = settings or get_settings()
-    for module in (auth, trips, invite, live, budget, polls, chat, itinerary, expenses, digest, suggestions):
+    for module in (auth, trips, invite, live, budget, polls, chat, feed, itinerary, expenses, digest, suggestions):
         app.include_router(module.router)
 
     @app.get("/health", tags=["meta"])

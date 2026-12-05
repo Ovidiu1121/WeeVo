@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     # LLM (brief §11). Without both values the AI falls back to simple rules.
     gemini_api_key: str | None = None
     gemini_model: str | None = None
+    # Gemini 4 models think before answering. "low" answers in a few seconds and leaves room in the output
+    # budget; the model's default sometimes takes 30 s or spends the whole budget thinking. Empty = default.
+    gemini_thinking_level: str | None = "low"
     # Prices are shown in lei; euro amounts are converted with this fixed rate.
     eur_to_ron: float = 5.0
     # OpenStreetMap Nominatim asks every client to identify itself (generic name, no personal data).

@@ -29,6 +29,9 @@ async def _generate(settings: Settings, prompt: str, config_fields: dict):
     from google.genai import types
 
     client = genai.Client(api_key=settings.gemini_api_key)
+    if settings.gemini_thinking_level:
+        thinking = types.ThinkingConfig(thinking_level=settings.gemini_thinking_level)
+        config_fields = {"thinking_config": thinking} | config_fields
     return await client.aio.models.generate_content(
         model=settings.gemini_model,
         contents=prompt,
@@ -57,9 +60,10 @@ async def generate_json(settings: Settings, prompt: str, schema: type[T], *, sys
 
 
 async def generate_text(
-    settings: Settings, prompt: str, *, system: str | None = None, max_output_tokens: int = 600
+    settings: Settings, prompt: str, *, system: str | None = None, max_output_tokens: int = 2048
 ) -> str | None:
-    """Plain text from the model. None when not configured, empty, or on any failure."""
+    """Plain text from the model. None when not configured, empty, or on any failure.
+    The model's thinking counts against max_output_tokens: keep it well above the answer's length."""
     if not llm_configured(settings):
         return None
     try:

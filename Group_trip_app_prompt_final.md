@@ -162,7 +162,7 @@ The TikTok video reaches the app through Share. The backend enriches it with oEm
 | Database and authentication | Team-managed Postgres and our own authentication (**decided by the team**). Authentication = guest sessions: a display name plus a random access token kept in the phone's secure storage; no email, no password | The FastAPI backend controls access; joining takes one tap |
 | Realtime | WebSockets in FastAPI (**decided by the team**) | Chat and live vote updates |
 | Scheduler | APScheduler in the backend | Vote deadlines, reminders, automatic poll closing |
-| AI | LLM through an API, with JSON output (provider: **probably Gemini 4 Hydrogen**, to be confirmed) | Extraction, suggestions, summaries |
+| AI | LLM through an API, with JSON output: **Gemini 4 Hydrogen** (`gemini-4-hydrogen`, thinking level `low`; decided 2026-12-05) | Extraction, suggestions, summaries |
 | Geocoding | OpenStreetMap Nominatim (free) or Google Places | Coordinates for the map from the extracted place name |
 | Push | Expo Notifications / Firebase Cloud Messaging | Reminders and the daily summary |
 | Hosting | The FastAPI backend runs on a team laptop and is exposed to the phones through ngrok (**decided by the team**); a phone on USB reaches it through `adb reverse` | No deploy step; the backend can be debugged directly on the laptop |
@@ -237,6 +237,7 @@ Every table also has `created_at`.
 | POST | `/trips/{id}/seen` | Updates your `last_seen_at` (feeds „Ce ai ratat") |
 | GET | `/j/{code}` | Invite web page that opens the app |
 | GET/POST | `/trips/{id}/messages` | Chat history; sends a message (TikTok links in it go to the feed) |
+| DELETE | `/expenses/{id}` | Deletes an expense entered by mistake (the payer or the organiser) |
 
 ## 10. TikTok integration: what is and isn't possible
 
@@ -247,7 +248,7 @@ Videos can play inside our app, in a vertical feed like TikTok's, but only video
 | Share from TikTok to our app (Android share intent; iOS Share Extension) | Keyword search: TikTok's public API doesn't offer it ([source](https://apify.com/sentry/tiktok-search-api)) |
 | oEmbed: from the URL we get the video ID, caption, author and thumbnail ([docs](https://developers.tiktok.com/docs/en/embed-videos)) | Research API: limited in 2026 to academic and public-interest institutions ([source](https://www.getphyllo.com/post/tiktok-content-discovery-how-developers-use-the-tiktok-search-api-iv)) |
 | Playback with the official Embed Player (iframe), muted autoplay ([docs](https://developers.tiktok.com/doc/embed-videos)) | Third-party scrapers (Apify etc.): they break TikTok's terms, we don't use them |
-| Collective feed: the links of all users, grouped by destination | Downloading or re-uploading videos |
+| Collective feed: the links of all users, grouped by destination. Other groups see only the clip and the place the AI extracted, never the message text that shared it or who shared it (2026-12-05) | Downloading or re-uploading videos |
 
 **Technical flow:**
 
@@ -374,7 +375,7 @@ The extras that bring users in (anonymous budget, anonymous vote, reminders) sta
 - [x] Mobile framework: React Native (Expo) (decided)
 - [x] Hosting: FastAPI on a laptop + ngrok (decided); joining through guest sessions
 - [x] Our own Postgres, authentication and FastAPI WebSockets; section 9 approved by the team.
-- [ ] Which LLM we use, and who pays for the API key (probably Gemini 4 Hydrogen)
+- [x] Which LLM we use: Gemini 4 Hydrogen (`gemini-4-hydrogen`), key in `backend/.env` (2026-12-05). Still open: who pays for the API key
 - [ ] Who has which role
 - [x] Demo destination: the Vienna Christmas markets (dates: proposal 19–22 December)
 - [x] Silence on a vote: 3 automatic reminders, then „se abține" (abstain): only the votes cast count
