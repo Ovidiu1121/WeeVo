@@ -1,7 +1,7 @@
 # PROGRESS: group trip app (PoliHack Cluj)
 
 Last updated: 2026-12-05 (Saturday). Judging: Sunday 2026-12-06.
-Status: **nothing runs yet. The plan in section 4 is proposed and waits for the team's OK.**
+Status: **step 1 code done: the app starts in Expo Go with the feed prototype. Its phone check waits until the phones are set up (the team does that later). Step 2 waits for the team's OK, including the brief §9 additions.**
 
 - Source of truth: [Group_trip_app_prompt_final.md](Group_trip_app_prompt_final.md) (product, MVP scope, data model, API, anonymity rules). This file only tracks progress.
 - Rules from the brief: P0 → P1 → P2, strictly. Finish one feature before starting the next. Any change to the stack, data model or API goes into the brief first, then into code.
@@ -12,19 +12,21 @@ Status: **nothing runs yet. The plan in section 4 is proposed and waits for the 
 | What | Where | State |
 |---|---|---|
 | Team brief. Own Postgres, own authentication and FastAPI WebSockets decided; data model and API (§9) approved | `Group_trip_app_prompt_final.md` | Done |
-| Expo SDK 58 skeleton: React Native 0.88.1, React 19.3, TypeScript 6 (strict), Android only | `mobile/package.json`, `mobile/app.json`, `mobile/tsconfig.json`, `mobile/index.ts` | Incomplete (see gaps) |
-| Android share intent: `expo-sharing` config plugin that accepts `text/plain` shares (the TikTok link). In SDK 58 the shared link is read with `useIncomingShare()` (experimental API). Needs a development build; Expo Go can't receive shares | `mobile/app.json` | Written, untested |
-| Vertical feed prototype: one clip per page (`FlatList` paging). The TikTok Embed Player (`https://www.tiktok.com/player/v1/{id}`, muted autoplay, no controls) runs in a WebView only on the visible page; the other pages show thumbnails. The WebView gets no touches, so vertical swipes stay with the list. Tap = play/pause through `postMessage`. Error fallback: thumbnail + retry, 15 s load timeout. ↑/↓ buttons, "TikTok ↗" link, Romanian UI | `mobile/src/PrototypeFeed.tsx` | Written, never run |
+| Expo SDK 58 app: React Native 0.88.1, React 19.3, TypeScript 6 (strict), Android only. Step 1 added the missing packages (`react-native-webview`, `react-native-safe-area-context`, `expo-sharing`, at SDK 58 versions) and the `App.tsx` entry; `npm start` opens it in Expo Go | `mobile/` | Done (step 1) |
+| Android share intent: `expo-sharing` config plugin that accepts `text/plain` shares (the TikTok link). In SDK 58 the shared link is read with `useIncomingShare()` (experimental API). The generated manifest has the `SEND` / `text/plain` filter (checked with `npx expo config --type introspect`). Needs a development build; Expo Go can't receive shares | `mobile/app.json` | Config verified, not tried on a phone |
+| Vertical feed prototype: one clip per page (`FlatList` paging). The TikTok Embed Player (`https://www.tiktok.com/player/v1/{id}`, muted autoplay, no controls, caption shown) runs in a WebView only on the visible page; the other pages show a text card. The WebView gets no touches, so vertical swipes stay with the list. Tap = play/pause through `postMessage`. Error fallback: retry button, 15 s load timeout. ↑/↓ buttons, "TikTok ↗" link, Romanian UI. Step 1 fixed the empty-list crash and the RN 0.88 type errors | `mobile/src/PrototypeFeed.tsx` | Typechecks and bundles for Android; not tried on a phone |
+| Sample clips: 2 public Budapest Christmas market clips, TikTok's documentation sample, and 1 clip that doesn't exist (to see the error screen) | `mobile/src/sampleClips.ts` | Done (step 1) |
+| TikTok link helpers: find the link in shared text, read the video id and the @author from a URL; 4 unit tests | `mobile/src/tiktok.ts`, `mobile/tests/tiktok.test.mjs` | Done (step 1) |
 
-### Gaps in the existing code (Codex stopped mid-way)
+### Still open
 
-- `mobile/index.ts` imports `./App`, which doesn't exist, so the app can't start.
-- `react-native-webview`, `react-native-safe-area-context` and `expo-sharing` are used but missing from `package.json` and the lock file.
-- `npm start` passes `--dev-client`, but `expo-dev-client` isn't installed.
-- `npm test` runs `mobile/tests/*.test.mjs`; that folder doesn't exist.
-- `PrototypeFeed` crashes on an empty clip list (`clips[0].id`).
-- No backend yet. Nothing installed (`node_modules` absent).
-- The brief's first test (WebView swipe on a real phone, §10 and §14) hasn't been done.
+- The brief's first test (WebView swipe on a real phone, §10 and §14) waits for the phone setup.
+- No backend yet.
+- `npm audit` reports 3 moderate issues in dependencies. Left alone: `npm audit fix --force` would break the SDK 58 versions.
+
+### Found in step 1: TikTok oEmbed no longer returns caption, author or thumbnail
+
+Checked 2026-12-05 on 3 public clips: `https://www.tiktok.com/oembed?url=...` returns only `embed_product_id` (the video id) and a `player/v1` iframe, whatever the User-Agent. Brief §10 assumes oEmbed gives the caption, author and thumbnail, and the AI extraction (§11) reads the caption. Needs a team decision before step 5 (see open decisions). Until then the feed shows a text card where a thumbnail would be; the player itself shows the caption.
 
 ### Host laptop (checked 2026-12-05)
 
@@ -56,6 +58,9 @@ From brief §15:
 - Demo destination and dates (proposal: Budapest, 19–22 December).
 - Who has which role.
 
+New, found in step 1 (blocks step 5):
+- Where the AI gets the clip's text, now that oEmbed has no caption. (a) Whoever shares types the place or a few words in one field, and the AI turns it into place, category and price. (b) Captions copied by hand into the demo set, so the AI extraction runs on real captions. (c) Reading the caption from TikTok's page is scraping, which brief §10 rules out. Proposal: (a) + (b), plus any text TikTok puts in the share itself.
+
 New, asked together with the plan:
 - Development build in the cloud (EAS, free Expo account) or locally (Android Studio). Local builds also mean moving the repo out of OneDrive.
 - Real push for reminders (Expo account + Firebase project) or in-app reminders only.
@@ -66,8 +71,8 @@ New, asked together with the plan:
 Each step is one vertical slice (backend + app + tests), tried on a phone before the next step starts.
 
 **Step 1. Make the app start; test the feed on a real phone** (brief §10: "test this first")
-- [ ] Add the missing packages with `npx expo install`, the app entry, 3 public sample clips.
-- [ ] Run it in Expo Go over USB (`adb reverse`). Check swipe, autoplay, play/pause, the error fallback.
+- [x] Add the missing packages with `npx expo install`, the app entry, 3 public sample clips.
+- [ ] Run it in Expo Go over USB (`adb reverse`). Check swipe, autoplay, play/pause, the error fallback. *(waits for the phone setup)*
 - [ ] Decide: keep the player-per-page feed, or switch to the §14 fallback (thumbnail in the feed, player opens on tap).
 
 **Step 2. P0: trip + invitation, with guest sessions**
@@ -118,9 +123,23 @@ Each step is one vertical slice (backend + app + tests), tried on a phone before
 
 ## 5. How to run
 
-Nothing runs yet. This section grows with every step.
+This section grows with every step.
 
-One-time setup that can start now, in parallel:
+### Mobile app (from step 1)
+
+Run npm and npx from PowerShell or cmd. On the host laptop, `npx expo` started from Git Bash can't find `node`.
+
+```
+cd mobile
+npm install
+npm test            # unit tests (Node's test runner)
+npm run typecheck
+npm start           # starts Metro; open the app in Expo Go
+```
+
+Phone on USB (USB debugging on): `adb reverse tcp:8081 tcp:8081`, then press `a` in the Metro terminal, or open `exp://127.0.0.1:8081` in Expo Go.
+
+### One-time setup (the team does it later)
 - Phones: Developer options → USB debugging on; Expo Go from Google Play.
 - `adb`: `winget install -e --id Google.PlatformTools`
 - ngrok: `winget install -e --id Ngrok.Ngrok`, a free ngrok account, `ngrok config add-authtoken <your token>`, and claim the free static domain (the app needs a backend URL that doesn't change).

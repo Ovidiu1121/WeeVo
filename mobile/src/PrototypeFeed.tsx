@@ -11,7 +11,7 @@ import {
   StyleSheet,
   Text,
   View,
-  type ViewToken,
+  type ListViewToken,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
@@ -35,7 +35,7 @@ const colors = {
 
 function playerDocument(id: string) {
   const src = 'https://www.tiktok.com/player/v1/' + encodeURIComponent(id)
-    + '?autoplay=1&force_muted=1&controls=0&loop=1';
+    + '?autoplay=1&force_muted=1&muted=1&controls=0&loop=1&description=1';
   return `<!doctype html>
     <html lang="ro"><head><meta name="viewport" content="width=device-width, initial-scale=1">
     <style>html,body,iframe{width:100%;height:100%;margin:0;border:0;background:#14221D;overflow:hidden}</style>
@@ -59,7 +59,8 @@ function playerDocument(id: string) {
 }
 
 function Player({ clip }: { clip: FeedClip }) {
-  const player = useRef<WebView>(null);
+  // `WebView` alone means `WebView<undefined>`, whose props type collapses to `never`.
+  const player = useRef<WebView<object>>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'playing' | 'paused' | 'error'>('loading');
   // Give the local host document a secure origin for the cross-origin player.
   const source = useMemo(() => ({ html: playerDocument(clip.id), baseUrl: 'https://localhost/' }), [clip.id]);
@@ -139,6 +140,17 @@ function Player({ clip }: { clip: FeedClip }) {
   );
 }
 
+// Shown on pages that aren't playing. oEmbed no longer gives thumbnails, so usually a text card.
+function Poster({ clip }: { clip: FeedClip }) {
+  if (clip.thumbnailUrl) return <Image style={styles.fill} source={{ uri: clip.thumbnailUrl }} />;
+  return (
+    <View style={[styles.center, styles.poster]}>
+      <Text style={styles.posterTitle} numberOfLines={4}>{clip.title || 'Clip TikTok'}</Text>
+      {clip.author && <Text style={styles.posterAuthor}>{clip.author}</Text>}
+    </View>
+  );
+}
+
 async function openClip(url: string) {
   try {
     await Linking.openURL(url);
@@ -151,7 +163,7 @@ function Pages({ clips, height }: { clips: FeedClip[]; height: number }) {
   const list = useRef<FlatList<FeedClip>>(null);
   const [index, setIndex] = useState(0);
   const [appActive, setAppActive] = useState(AppState.currentState !== 'background');
-  const visible = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+  const visible = useRef(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     const position = viewableItems[0]?.index;
     if (position != null) setIndex(position);
   }).current;
@@ -194,9 +206,7 @@ function Pages({ clips, height }: { clips: FeedClip[]; height: number }) {
           renderItem={({ item, index: position }) => (
             <View style={[styles.page, { height }]}>
               <View style={styles.frame}>
-                {position === index && appActive ? <Player clip={item} /> : item.thumbnailUrl ? (
-                  <Image style={styles.fill} source={{ uri: item.thumbnailUrl }} />
-                ) : null}
+                {position === index && appActive ? <Player clip={item} /> : <Poster clip={item} />}
               </View>
               <View style={styles.caption}>
                 <View style={styles.captionText}>
@@ -236,7 +246,11 @@ export default function PrototypeFeed({ clips, notice }: { clips: FeedClip[]; no
         {notice && <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text>}
       </View>
       <View style={styles.fill} onLayout={event => setHeight(Math.floor(event.nativeEvent.layout.height))}>
-        {height > 64 && <Pages key={clips[0].id + '/' + height} clips={clips} height={height - 64} />}
+        {clips.length === 0 ? (
+          <View style={styles.center}>
+            <Text style={styles.intro}>Niciun clip încă.</Text>
+          </View>
+        ) : height > 64 && <Pages key={clips[0].id + '/' + height} clips={clips} height={height - 64} />}
       </View>
     </SafeAreaView>
   );
@@ -254,6 +268,9 @@ const styles = StyleSheet.create({
   player: { flex: 1, backgroundColor: colors.screen },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 },
   dimImage: { width: '100%', height: '100%', opacity: 0.25 },
+  poster: { paddingHorizontal: 24, gap: 8 },
+  posterTitle: { color: 'white', fontSize: 20, fontWeight: '600', textAlign: 'center' },
+  posterAuthor: { color: colors.accent, fontSize: 14 },
   errorTitle: { color: 'white', fontSize: 17, fontWeight: '600', textAlign: 'center', marginHorizontal: 12 },
   retry: { backgroundColor: colors.accent, borderRadius: 24, paddingHorizontal: 20, minHeight: 48, justifyContent: 'center' },
   retryText: { color: colors.ink, fontWeight: '700' },
