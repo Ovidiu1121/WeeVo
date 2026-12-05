@@ -6,9 +6,12 @@ import { endpoints, errorMessage, type TripDetail } from '../../../src/api';
 import { formatDateRange } from '../../../src/dates';
 import { BudgetCard } from '../../../src/features/budget/BudgetCard';
 import { ChatCard } from '../../../src/features/chat/ChatCard';
+import { DigestCard } from '../../../src/features/digest/DigestCard';
 import { handleFeatureEvent } from '../../../src/features/events';
+import { ExpensesCard } from '../../../src/features/expenses/ExpensesCard';
 import { ItineraryCard } from '../../../src/features/itinerary/ItineraryCard';
 import { PollsCard } from '../../../src/features/polls/PollsCard';
+import { SuggestionsCard } from '../../../src/features/suggestions/SuggestionsCard';
 import { useTripLive } from '../../../src/live';
 import { useSession } from '../../../src/session';
 import { membersLabel } from '../../../src/text';
@@ -57,6 +60,7 @@ export default function TripScreen() {
         </Muted>
       </View>
       {notice && <Notice>{notice}</Notice>}
+      <DigestCard trip={data} />
       <InviteCard trip={data} />
       <Card>
         <Text style={local.cardTitle}>{membersLabel(data.member_count)}</Text>
@@ -70,9 +74,11 @@ export default function TripScreen() {
       </Card>
       {/* One section per feature, each owned by its own folder in src/features/. */}
       <BudgetCard trip={data} />
+      <SuggestionsCard trip={data} />
       <ChatCard trip={data} />
       <PollsCard trip={data} />
       <ItineraryCard trip={data} />
+      <ExpensesCard trip={data} />
     </Screen>
   );
 }

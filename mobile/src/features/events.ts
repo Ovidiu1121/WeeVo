@@ -2,8 +2,11 @@ import type { QueryClient } from '@tanstack/react-query';
 import type { LiveEvent } from '../live';
 import { onBudgetEvent } from './budget/events';
 import { onChatEvent } from './chat/events';
+import { onDigestEvent } from './digest/events';
+import { onExpensesEvent } from './expenses/events';
 import { onItineraryEvent } from './itinerary/events';
 import { onPollsEvent } from './polls/events';
+import { onSuggestionsEvent } from './suggestions/events';
 
 export type FeatureEventContext = {
   tripId: number;
@@ -19,4 +22,7 @@ export function handleFeatureEvent(event: LiveEvent, context: FeatureEventContex
   onPollsEvent(event, context);
   onChatEvent(event, context);
   onItineraryEvent(event, context);
+  onExpensesEvent(event, context);
+  onDigestEvent(event, context);
+  onSuggestionsEvent(event, context);
 }
