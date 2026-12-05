@@ -98,7 +98,7 @@ async def items_out(
     return [
         FeedItemOut(
             id=item.id,
-            trip_id=item.trip_id,
+            trip_id=item.trip_id if own else None,  # another group's trip id is none of this group's business
             video_id=item.video_id,
             # Another group's link may be a personal share link with tracking: show a clean one.
             url=item.url if own else canonical_url(TikTokVideo(item.video_id, item.author)),

@@ -81,6 +81,12 @@ export function reminderBody(question: string, deadlineIso: string, nowMs: numbe
   return `„${question}” ${closesInText(deadlineIso, nowMs)}.`;
 }
 
+/** Notice for a poll someone just started (live event poll_created). */
+export function newPollNotice(question: unknown): string {
+  const text = typeof question === 'string' ? question.trim() : '';
+  return text ? `Vot nou: „${text}”` : 'A apărut un vot nou.';
+}
+
 /** What the group may see of the results (the server already sends only that):
  * - 'live': a public poll that is open: totals and names as votes come in;
  * - 'hidden': an anonymous poll that is open: only how many voted;

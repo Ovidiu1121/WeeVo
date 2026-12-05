@@ -25,6 +25,7 @@ from .trips import require_member
 router = APIRouter(tags=["suggestions"])
 
 Source = Literal["llm", "curated", "none"]
+TIMEOUT_MS = 8_000  # someone is waiting on the screen; after this the curated set is shown instead
 
 
 class SuggestionsIn(BaseModel):
@@ -72,7 +73,7 @@ async def suggest(
             category=category,
             preferences=await group_preferences(session, trip_id, key),
         )
-        answer = await generate_json(settings, prompt, LlmSuggestions, system=SYSTEM)
+        answer = await generate_json(settings, prompt, LlmSuggestions, system=SYSTEM, timeout_ms=TIMEOUT_MS)
         if answer is not None:
             generated_by, suggestions = "llm", fit_budget(to_suggestions(answer), cap, category)
     if not suggestions:  # no LLM, it failed, or nothing it proposed fits: the curated set, where we have one

@@ -165,7 +165,11 @@ def test_mark_away_moves_last_seen_and_joins(client, make_group, user_id, run_db
     assert members[result.user_id][0] == since
     assert all(created < since - JOIN_MARGIN + timedelta(minutes=5) for _, created in members.values())
     assert trip_row.created_at < since
-    assert members[user_id(headers[0])][0] is None  # the others' last visit is untouched
+    # The others are marked as seen now: with their joins moved back, they'd get a summary of their own.
+    assert members[user_id(headers[0])][0] == now and members[user_id(headers[1])][0] == now
+
+    ana = client.get(f"/trips/{trip['id']}/digest", headers=headers[0]).json()
+    assert not ana["has_news"]  # the organiser has nothing to catch up on
 
     # Everyone else's activity since then is „Ce ai ratat"; joining is not news (they were all already there).
     client.post(f"/trips/{trip['id']}/messages", json={"text": "Am luat biletele"}, headers=headers[1])
@@ -216,6 +220,8 @@ def test_demo_flow_happy_path(client, run_db, tmp_path: Path) -> None:
     assert run("budgets", "--amounts", "900") == 1 and "4 membri simulați" in lines[-1]
     assert run("budgets", "--as", "Bogdan,Carla", "--amounts", "900,1500") == 0, lines
     assert "2/4 bugete setate" in lines[-1]
+    assert lines[0] == "[ok] Bogdan și-a setat bugetul în secret [budget set]"  # the jury may see this window
+    assert not any("900" in line or "1500" in line for line in lines)
     assert run("budgets", "--as", "Ana,Dana", "--amounts", "1.200,1000") == 0, lines
     assert "4/4 bugete setate; grupul:" in lines[-1]
 

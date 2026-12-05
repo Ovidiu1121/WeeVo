@@ -48,3 +48,17 @@ def test_invalid_json_or_errors_fall_back_to_none(monkeypatch):
     monkeypatch.setattr(llm, "_generate", failing)
     assert asyncio.run(llm.generate_json(settings(), "p", Place)) is None
     assert asyncio.run(llm.generate_text(settings(), "p")) is None
+
+
+def test_timeout_defaults_to_20_s_and_a_caller_can_shorten_it(monkeypatch):
+    seen = []
+
+    async def fake(_settings, _prompt, config):
+        seen.append(config["http_options"])
+        return SimpleNamespace(parsed=None, text="ok")
+
+    monkeypatch.setattr(llm, "_generate", fake)
+    asyncio.run(llm.generate_text(settings(), "p"))
+    asyncio.run(llm.generate_text(settings(), "p", timeout_ms=5_000))
+    asyncio.run(llm.generate_json(settings(), "p", Place, timeout_ms=8_000))
+    assert seen == [{"timeout": 20_000}, {"timeout": 5_000}, {"timeout": 8_000}]

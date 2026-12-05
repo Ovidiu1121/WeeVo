@@ -10,6 +10,7 @@ import {
   kindLabel,
   labelKey,
   nearestOpenDeadline,
+  newPollNotice,
   newPollProblem,
   openPollsText,
   outcomeText,
@@ -64,6 +65,12 @@ test('time left reads like the backend reminder text', () => {
   assert.equal(closesInText('2026-12-05T17:59:00Z', NOW), 'se închide acum');
   // Same body as the server's push (backend/app/poll_rules.py reminder_text).
   assert.equal(reminderBody('Mergem la Prater?', '2026-12-05T18:05:00Z', NOW), '„Mergem la Prater?” se închide în 5 min.');
+});
+
+test('a new poll is announced with its question when the event carries it', () => {
+  assert.equal(newPollNotice('Muzeul Albertina, da sau nu?'), 'Vot nou: „Muzeul Albertina, da sau nu?”');
+  assert.equal(newPollNotice('  '), 'A apărut un vot nou.');
+  assert.equal(newPollNotice(undefined), 'A apărut un vot nou.');
 });
 
 test('the countdown ticks in seconds under an hour', () => {

@@ -18,6 +18,7 @@ from .models import FeedItem, FeedReaction, TripMember
 from .suggestion_filter import CATEGORIES, RequestedCategory, Suggestion
 
 ASK_FOR = 12  # more than we show: code drops whatever doesn't fit the cap
+ASK_FOR_ALL = 9  # three per category: a shorter answer keeps the "all" tab within the suggestions timeout
 TOP_PLACES = 10
 
 SYSTEM = (
@@ -91,7 +92,7 @@ def build_prompt(
 ) -> str:
     wanted = CATEGORIES if category == "all" else (category,)
     lines = [
-        f"Suggest up to {ASK_FOR} options for a group trip.",
+        f"Suggest up to {ASK_FOR_ALL if category == 'all' else ASK_FOR} options for a group trip.",
         f"Destination: {destination}",
         f"Dates: {start_date.isoformat()} to {end_date.isoformat()} ({nights} nights)",
         f"Group size: {members} people",

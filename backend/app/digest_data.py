@@ -80,6 +80,7 @@ class DigestFacts(BaseModel):
     counts: Counts
     new_member_names: list[str]
     tomorrow: Tomorrow | None
+    today: date | None = None  # the day „azi"/„mâine" are counted from (the demo may pretend); None: really today
 
     @property
     def has_news(self) -> bool:
@@ -205,4 +206,5 @@ async def collect_facts(
         ),
         new_member_names=new_member_names,
         tomorrow=Tomorrow(day=day, items=tomorrow_items) if tomorrow_items else None,
+        today=today,
     )

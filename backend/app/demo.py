@@ -17,7 +17,7 @@ Run from backend/ (see DEMO.md at the repo root for the full runbook):
     uv run python -m app.demo status
     uv run python -m app.demo reset-demo --yes            # wipes the database, seeds the collective feed
 
-Global options (before or after the command): --base-url (default $DEMO_BASE_URL or http://localhost:8000),
+Global options (before or after the command): --base-url (default $DEMO_BASE_URL or http://127.0.0.1:8000),
 --sessions (default backend/.demo_sessions.json: the simulated members' tokens and the current trip).
 Exit code 0 when everything worked, 1 on any error (the message says what to do), 2 on a usage error.
 """
@@ -42,7 +42,7 @@ from .seed_feed import default_clips_path, parse_lines
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_SESSIONS = BACKEND_DIR / ".demo_sessions.json"
 DEFAULT_LINKS = BACKEND_DIR / "seed" / "vienna_links.txt"
-DEFAULT_BASE_URL = "http://localhost:8000"
+DEFAULT_BASE_URL = "http://127.0.0.1:8000"  # not localhost: on Windows that tries IPv6 first (+2 s per command)
 
 DEMO_TRIP = {"name": "Viena, 19–22 decembrie", "destination": "Viena", "start_date": "2026-12-19", "end_date": "2026-12-22"}
 
@@ -328,7 +328,7 @@ def cmd_budgets(ctx: Context) -> None:
         )
     for guest, amount in zip(guests, amounts):
         ctx.api.set_budget(guest.token, trip_id, amount)
-        ctx.out(f"[ok] {guest.name} și-a setat bugetul în secret ({amount:g} lei) [budget set]")
+        ctx.out(f"[ok] {guest.name} și-a setat bugetul în secret [budget set]")
     status = ctx.api.budget_status(guests[0].token, trip_id)
     ctx.out(f"     {status['set_count']}/{status['member_count']} bugete setate" + _range_text(status))
 
@@ -556,7 +556,7 @@ COMMANDS: dict[str, Callable[[Context], None]] = {
 def build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     # SUPPRESS: given after the command, they override the main parser's defaults; not given, they don't.
-    common.add_argument("--base-url", default=argparse.SUPPRESS, help="backend URL (default http://localhost:8000)")
+    common.add_argument("--base-url", default=argparse.SUPPRESS, help="backend URL (default http://127.0.0.1:8000)")
     common.add_argument("--sessions", type=Path, default=argparse.SUPPRESS, help="simulated members' sessions file")
 
     parser = argparse.ArgumentParser(prog="python -m app.demo", description="Simulated members for the jury demo (brief §12).")

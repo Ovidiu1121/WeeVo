@@ -52,6 +52,7 @@ async def mark_away(
 
     Members who joined (and the trip, if created) after that moment are moved to just before it: the person
     was already in the trip when they "stopped opening the app", so the summary doesn't list everyone as new.
+    Everyone else is marked as seen now: with their join moved back, they'd get a summary of their own.
     Commits."""
     if days <= 0:
         raise DemoError("--days trebuie să fie pozitiv [--days must be positive]")
@@ -88,6 +89,11 @@ async def mark_away(
         update(TripMember)
         .where(TripMember.trip_id == trip_id, TripMember.user_id == user_id)
         .values(last_seen_at=since)
+    )
+    await session.execute(
+        update(TripMember)
+        .where(TripMember.trip_id == trip_id, TripMember.user_id != user_id)
+        .values(last_seen_at=now)
     )
     await session.commit()
     return AwayResult(user_id=user_id, name=user_name, last_seen_at=since, joins_moved=joins.rowcount or 0)

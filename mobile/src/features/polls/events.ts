@@ -1,12 +1,14 @@
 import type { LiveEvent } from '../../live';
 import type { FeatureEventContext } from '../events';
 import { showPollReminder } from './notifications';
-import { reminderBody } from './rules';
+import { newPollNotice, reminderBody } from './rules';
 
 /** Live events of this feature. The trip screen already refetches every ['trip', id, ...] query,
  * so the polls refresh by themselves; here only what the user should notice. */
 export function onPollsEvent(event: LiveEvent, { tripId, notify }: FeatureEventContext) {
-  if (event.type === 'poll_reminder') {
+  if (event.type === 'poll_created') {
+    notify(newPollNotice(event.question));
+  } else if (event.type === 'poll_reminder') {
     // Sent only to the people who haven't voted yet.
     const question = typeof event.question === 'string' ? event.question : '';
     const deadline = typeof event.deadline === 'string' ? event.deadline : '';

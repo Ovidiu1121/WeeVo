@@ -22,15 +22,20 @@ function demo { uv run python -m app.demo @args } # so every step below is `demo
 demo --help                                       # every command; `demo <command> --help` for its options
 ```
 
-The defaults are the backend at `http://localhost:8000` and the database from `DATABASE_URL` in `backend/.env`.
+The defaults are the backend at `http://127.0.0.1:8000` (not `localhost`: on Windows that tries IPv6 first and adds
+about 2 s to every command) and the database from `DATABASE_URL` (the default local `grouptrip` database is fine).
 Use `--base-url` for another backend. Make the font big: the jury may see this window.
 
 ## 1. Before the demo (T−30 min), in this order
 
 1. **Postgres up:**
    `& "$env:LOCALAPPDATA\weevo-postgres\pgsql\bin\pg_ctl.exe" -D "$env:LOCALAPPDATA\weevo-postgres\data" -l "$env:LOCALAPPDATA\weevo-postgres\postgres.log" start`
-2. **Backend config:** `backend/.env` has `DATABASE_URL` (the demo database), `PUBLIC_BASE_URL=http://localhost:8000`,
-   and optionally `GEMINI_API_KEY` + `GEMINI_MODEL` (without them the AI uses its rules; the demo texts are made to work with the rules too). Then `uv sync`.
+2. **Backend config:** on localhost the defaults are fine (the local `grouptrip` database, `PUBLIC_BASE_URL=http://localhost:8000`).
+   For the AI, `backend/.env` must hold `GEMINI_API_KEY=<key>` and `GEMINI_MODEL=gemini-4-hydrogen` (without them the AI
+   uses its rules; the demo texts are made to work with the rules too). Then `uv sync`.
+   > **Gemini quota:** the free tier allows about 20 requests per day per model, and one full run uses 6–10.
+   > Rehearse with the AI off (`GEMINI_MODEL=` empty, restart the backend) and switch it on only for the real run.
+   > Never reseed the feed with the AI on: use `demo reset-demo --yes --offline`, or empty `GEMINI_MODEL` first.
 3. **Clean database + collective feed:** `demo reset-demo --yes`. This wipes every table, then seeds the 38 Vienna
    clips of „Toată lumea” (about 30 s with internet; `--offline` takes about 12 s, with no AI and no geocoding). Expected output:
    `Feed-ul colectiv „Viena”: 38 clipuri adăugate, 10 sărite (slideshow-uri foto)`.
@@ -79,7 +84,7 @@ Show the screenshot of the WhatsApp group with 200 unread messages. „Cine a or
 ### Step 4: TikTok feed (1:15–2:15)
 - Operator, **as soon as the presenter starts step 4**, starts the vote of step 5 so its 2-minute deadline lands at the end of step 5:
   **`demo poll --as Bogdan "Muzeul Albertina, da sau nu?" --options "Da,Nu" --minutes 2`** (anonymous, kind activity)
-  The phones get „Vot nou” live. Nobody needs to look at it yet.
+  The phones get „Vot nou” live. Nobody needs to look at it yet. **Note the poll id** it prints (`a pornit votul <id>`): step 5 needs it.
 - Phone A: **Chat**, paste the link and text from the clipboard, send. Within seconds the clip shows in **Feed TikTok** → „Grupul”, with the place found by the AI („Weihnachtsmarkt Schloss Schönbrunn”) and **Cât costă?** (25 lei).
   (A real share from TikTok into the app isn't possible yet; see section 5.)
 - Operator, while the presenter opens the feed: **`demo chat-sample`**. Bogdan and Carla send 3 clips with a place and a price:
@@ -89,7 +94,8 @@ Show the screenshot of the WhatsApp group with 200 unread messages. „Cine a or
 
 ### Step 5: anonymous vote with a deadline (2:15–2:55)
 - Phone A: **Vezi voturile** → „Muzeul Albertina, da sau nu?”. Vote **Da**. „Rezultatul e anonim: se văd doar totalurile.”
-- Operator: **`demo vote-all --option Da`** → `3/4 au votat; 1 încă nu`.
+- Operator: **`demo vote-all --option Da --poll <id>`** (the id `demo poll` printed in step 4; without `--poll` it takes the
+  newest open poll, which is the wrong one if the presenter made another poll meanwhile) → `3/4 au votat; 1 încă nu`.
 - Phone B (Dana) does **not** vote. At about 1:00, 1:30 and 1:48 after the poll started, the app reminds her („Mai ai de votat”). Show the banner.
   Phone A may get the first reminder too, if Ana hasn't voted yet. That's fine.
 - At 2:00 the poll closes by itself. The totals appear, and „Muzeul Albertina” goes into the itinerary because Da won.
@@ -116,7 +122,7 @@ Show the screenshot of the WhatsApp group with 200 unread messages. „Cine a or
 | Step 2 | `Backend-ul nu răspunde` | Start uvicorn (section 1.4), or check `--base-url`. |
 | Step 2 | A phone doesn't reach the backend | Run `adb -s <serial> reverse tcp:8000 tcp:8000` again (it's lost when the cable is unplugged). |
 | Step 3 | `budget_needs_three_members` | The CLI members haven't joined yet. Run `demo join` first. |
-| Step 3 | Suggestions are slow or the LLM is down | They fall back to the curated list by themselves. Keep talking about the „sub X lei” range. |
+| Step 3 | Suggestions are slow or the LLM is down | After about 8 s they fall back to the curated list by themselves. Keep talking about the „sub X lei” range. |
 | Step 4 | The TikTok player fails or freezes | The clip's card stays, with place, price, 👍/👎 and **Deschide în TikTok** / **Reîncearcă**. Swipe on: the point is the extracted place and the vote, not playback. |
 | Step 4 | No share from TikTok | Paste the link into the chat (as above), or the operator sends it: `demo chat --as Bogdan "Hai la Schönbrunn, vin fiert 5€" --clip 1`. |
 | Step 4 | No internet (venue Wi-Fi down) | Everything runs on USB: backend on localhost, `adb reverse`, the seed already in the database, and the CLI sends full links that need no network. Only playback needs internet: use the phone's mobile data, or show the cards. |
@@ -143,8 +149,8 @@ demo join <COD> --names "Dana"
 demo join <COD> --names "Bogdan,Carla"
 demo budgets --as "Bogdan,Carla,Ana,Dana" --amounts 900,1500,1200,1000
 demo chat-sample --as "Bogdan,Carla"
-demo poll --as Bogdan "Muzeul Albertina, da sau nu?" --minutes 1
-demo vote-all --option Da --except Dana
+demo poll --as Bogdan "Muzeul Albertina, da sau nu?" --minutes 1   # prints the poll id
+demo vote-all --option Da --poll <id> --except Dana
 demo react --as "Bogdan,Carla"
 demo expense --as Bogdan "Cazare" 1200 --split equal
 demo plan --as Carla "Christkindlmarkt am Rathausplatz" --day 2026-12-19 --time 18:00

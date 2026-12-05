@@ -19,7 +19,7 @@ class FeedLinkIn(BaseModel):
 
 class FeedItemOut(BaseModel):
     id: int
-    trip_id: int | None  # null: a clip only in the collective feed (the demo seed)
+    trip_id: int | None  # null in the collective feed: never another group's trip id
     video_id: str
     url: str
     author: str | None

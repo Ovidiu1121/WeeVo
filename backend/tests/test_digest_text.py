@@ -56,6 +56,19 @@ def test_deadlines_in_romanian_time():
     assert deadline_phrase(datetime(2026, 12, 21, 8, 0, tzinfo=UTC), today) == "până pe 21 dec. la 10:00"
 
 
+def test_open_poll_deadlines_count_from_the_digest_day_not_the_real_one():
+    """The demo pretends it's 18 December: a poll closing on the 19th is „mâine" in every line, like „Mâine, 19 dec."."""
+    closes = datetime(2026, 12, 19, 16, 0, tzinfo=UTC)  # 18:00 in Romania
+    one = [OpenPoll(poll_id=1, question="Operă?", deadline=closes)]
+    two = one + [OpenPoll(poll_id=2, question="Patinaj?", deadline=datetime(2026, 12, 20, 16, tzinfo=UTC))]
+    pretend = date(2026, 12, 18)
+    single = rule_lines(facts(open_polls=one, new_open_polls=1, today=pretend))
+    assert "Te așteaptă votul „Operă?”, până mâine la 18:00." in single
+    several = rule_lines(facts(open_polls=two, new_open_polls=2, today=pretend))
+    assert any("primul se închide mâine la 18:00" in line for line in several)
+    assert '"closes": "până mâine la 18:00"' in build_prompt(facts(open_polls=one, new_open_polls=1, today=pretend))
+
+
 def test_nothing_new_is_one_line():
     assert rule_lines(facts()) == [NOTHING_NEW]
     # Old debts and old open polls alone aren't news.

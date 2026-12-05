@@ -74,9 +74,9 @@ async def _close_due_polls(session: AsyncSession, hub: LiveHub, now: datetime, r
         if closed is not None:
             trip_id, winner_id, added_to_itinerary = closed
             report.closed.append(poll_id)
-            await hub.broadcast(trip_id, {"type": "poll_closed", "poll_id": poll_id, "winning_option_id": winner_id})
+            await hub.broadcast(trip_id, {"type": "poll_closed", "trip_id": trip_id, "poll_id": poll_id, "winning_option_id": winner_id})
             if added_to_itinerary:
-                await hub.broadcast(trip_id, {"type": "itinerary_updated"})
+                await hub.broadcast(trip_id, {"type": "itinerary_updated", "trip_id": trip_id})
 
 
 async def _close_poll(session: AsyncSession, poll_id: int, now: datetime) -> tuple[int, int | None, bool] | None:

@@ -132,7 +132,9 @@ async def create_poll(trip_id: int, body: PollIn, request: Request, session: Ses
         for option in body.options
     )
     await session.commit()
-    await request.app.state.hub.broadcast(trip_id, {"type": "poll_created", "poll_id": poll.id})
+    await request.app.state.hub.broadcast(
+        trip_id, {"type": "poll_created", "trip_id": trip_id, "poll_id": poll.id, "question": poll.question}
+    )
     return await _poll_out(session, poll, user_id)
 
 
@@ -194,7 +196,7 @@ async def add_option(poll_id: int, body: OptionIn, request: Request, session: Se
         )
     )
     await session.commit()
-    await request.app.state.hub.broadcast(trip_id, {"type": "poll_option_added", "poll_id": poll_id})
+    await request.app.state.hub.broadcast(trip_id, {"type": "poll_option_added", "trip_id": trip_id, "poll_id": poll_id})
     return await _poll_out(session, poll, user_id)
 
 
@@ -226,6 +228,7 @@ async def vote(poll_id: int, body: VoteIn, request: Request, session: SessionDep
             poll.trip_id,
             {
                 "type": "poll_voted",
+                "trip_id": poll.trip_id,
                 "poll_id": poll_id,
                 "voted_count": out.voted_count,
                 "not_voted_count": out.not_voted_count,

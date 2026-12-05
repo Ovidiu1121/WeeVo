@@ -95,10 +95,10 @@ def _open_polls_line(facts: DigestFacts) -> str | None:
         return None
     first = polls[0]
     if len(polls) == 1:
-        return f"Te așteaptă votul {quoted(first.question)}, {deadline_phrase(first.deadline)}."
+        return f"Te așteaptă votul {quoted(first.question)}, {deadline_phrase(first.deadline, facts.today)}."
     return (
         f"Te așteaptă {count_phrase(len(polls), 'vot', 'voturi')}; primul se închide "
-        f"{deadline_phrase(first.deadline).removeprefix('până ')}: {quoted(first.question)}."
+        f"{deadline_phrase(first.deadline, facts.today).removeprefix('până ')}: {quoted(first.question)}."
     )
 
 
@@ -204,7 +204,7 @@ def prompt_facts(facts: DigestFacts) -> dict:
             {"question": d.question, "winner": d.winner_label or "no winner (tie or no votes)"} for d in facts.decisions
         ],
         "polls_waiting_for_your_vote": [
-            {"question": p.question, "closes": deadline_phrase(p.deadline)} for p in facts.open_polls
+            {"question": p.question, "closes": deadline_phrase(p.deadline, facts.today)} for p in facts.open_polls
         ],
         "money": {
             "you_owe_in_total": lei(facts.money.owe) if facts.money.owe > 0 else None,

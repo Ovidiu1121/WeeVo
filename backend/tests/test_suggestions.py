@@ -1,3 +1,4 @@
+import asyncio
 import json
 from decimal import Decimal
 from types import SimpleNamespace
@@ -5,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from app import llm
+from app.routers import suggestions as suggestions_router
 from app.models import FeedItem, FeedReaction
 from app.suggestion_data import VIENNA, curated_suggestions, nights_label
 from app.suggestion_filter import MAX_SUGGESTIONS, Suggestion, fit_budget, mentions_amount
@@ -46,7 +48,7 @@ def _use_llm(client, monkeypatch, answer):
     prompts = []
 
     async def fake(_settings, prompt, config):
-        prompts.append((prompt, config.get("system_instruction") or ""))
+        prompts.append((prompt, config.get("system_instruction") or "", config))
         return SimpleNamespace(parsed=None, text=answer(prompt))
 
     monkeypatch.setattr(llm, "_generate", fake)
@@ -165,7 +167,7 @@ def test_llm_answers_are_cut_to_the_cap_by_code(client, ready_trip, monkeypatch,
     ]
     _assert_private(response)
 
-    prompt, system = prompts[0]
+    prompt, system, _config = prompts[0]
     assert "Viena" in prompt and "3 nights" in prompt and "4 people" in prompt
     assert "760 lei" in prompt  # the group's aggregate cap is allowed in the prompt (brief §11)
     assert not mentions_amount(prompt + system, Decimal(2000)) and not mentions_amount(prompt + system, Decimal(1500))
@@ -179,6 +181,29 @@ def test_llm_answers_are_cut_to_the_cap_by_code(client, ready_trip, monkeypatch,
 def test_llm_failure_falls_back_to_curated(client, ready_trip, monkeypatch):
     trip, members = ready_trip
     _use_llm(client, monkeypatch, lambda _prompt: "not json")
+    data = _suggest(client, trip["id"], members[0], "stay").json()
+    assert data["generated_by"] == "curated" and len(data["suggestions"]) == 3
+
+
+def test_the_llm_gets_a_short_timeout_and_all_asks_for_fewer(client, ready_trip, monkeypatch):
+    trip, members = ready_trip
+    prompts = _use_llm(client, monkeypatch, lambda _prompt: "not json")
+    _suggest(client, trip["id"], members[0], "all")
+    _suggest(client, trip["id"], members[0], "stay")
+    assert suggestions_router.TIMEOUT_MS == 8_000 < llm.TIMEOUT_MS
+    assert [config["http_options"] for _prompt, _system, config in prompts] == [{"timeout": 8_000}] * 2
+    assert "up to 9 options" in prompts[0][0] and "up to 12 options" in prompts[1][0]
+
+
+def test_a_slow_llm_falls_back_to_curated(client, ready_trip, monkeypatch):
+    trip, members = ready_trip
+    _use_llm(client, monkeypatch, lambda _prompt: "{}")
+
+    async def slow(*_args):
+        await asyncio.sleep(30)
+
+    monkeypatch.setattr(llm, "_generate", slow)
+    monkeypatch.setattr(suggestions_router, "TIMEOUT_MS", 10)  # the hard limit is this + 1 s
     data = _suggest(client, trip["id"], members[0], "stay").json()
     assert data["generated_by"] == "curated" and len(data["suggestions"]) == 3
 

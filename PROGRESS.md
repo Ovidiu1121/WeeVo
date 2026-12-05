@@ -1,7 +1,9 @@
 # PROGRESS: group trip app (PoliHack Cluj)
 
-Last updated: 2026-12-05 (Saturday evening). Judging: Sunday 2026-12-06.
-Status (latest, `0d26a57`): **All of P0 and P1 is built in code and merged into `main`: trips + invites, anonymous budget, chat, TikTok feed from the chat (+ collective feed, the team's 38 Vienna videos seeded with `uv run python -m app.seed_feed seed/vienna_links.txt --destination Viena`), polls with deadlines / 3 reminders / auto-closing, itinerary from votes and the feed, expenses with "who owes whom", „Ce ai ratat", AI suggestions within the budget. 260 backend tests and 74 app unit tests pass together; typecheck clean. Nothing has been tried on a phone yet. Step 7 in code: the demo runbook is `DEMO.md` (checklist, each §12 step with taps and commands, fallbacks); the simulated members are driven by `uv run python -m app.demo <command>` (join, budgets, chat-sample, poll, vote, expense, plan, away, digest, status, reset-demo); an end-to-end API test walks the whole demo (`tests/test_integration_flow.py`); the EAS build is configured (`mobile/eas.json`, commands in "How to run"). Left: the share-from-TikTok handler (in progress), the EAS build itself (team's Expo account), the phone setup and a rehearsal. Live events in use: member_joined, budget_status, message_created, feed_item_added, feed_item_updated, feed_reacted, poll_created, poll_voted, poll_option_added, poll_closed, poll_reminder (targeted), itinerary_updated, expenses_updated. On this laptop set `UV_LINK_MODE=copy` before `uv sync` (hardlinks fail). Gemini: set `GEMINI_MODEL` next to `GEMINI_API_KEY` in `backend/.env`, otherwise the AI uses rules. For the demo summary's „Mâine", set `EXPO_PUBLIC_DEMO_TODAY=2026-12-18` in `mobile/.env`.**
+Last updated: 2026-12-05 (Saturday night). Judging: Sunday 2026-12-06.
+Status (`190f437`, third laptop): **All of P0 and P1 is merged into `main`, including sharing a TikTok into the chat. Checked on this laptop: 293 backend tests and 84 app unit tests pass, typecheck clean, the Android bundle builds (`npx expo export -p android`). The old `wip/*` branches are recorded as merged and deleted; from now on everyone works only on `main` (`CLAUDE.md`, brief rule 10). Rehearsed the whole demo (2026-12-06 night) against a live server with real Gemini, TikTok and Nominatim: no crash, privacy rules held, reminders reached only the non-voter, the poll closed itself and its winner went into the itinerary. Fixed after it: suggestions fall back to the curated list after 8 s; one „mâine” in „Ce ai ratat”; only the member sent `away` gets a summary; „Vot nou” notice; the CLI uses 127.0.0.1 and prints no budget amounts; other groups' trip ids hidden in „Toată lumea”; `trip_id` on every poll event (293 backend + 84 app tests). **Gemini free tier: ~20 requests/day per model, one run uses 6–10; rehearse with `GEMINI_MODEL` empty, switch it on for the jury.** The 38 seeded Vienna clips have no place or price (no text next to the links): add `| <place, price>` to the lines in `backend/seed/vienna_links.txt` and reseed with `--offline`. Left before the jury: the EAS build (team's Expo account), the phone setup (adb, Expo Go or the dev build, ngrok if not on USB) and a rehearsal on the phones (`DEMO.md`). P2 not started.**
+
+Previous status:**All of P0 and P1 is built in code and merged into `main`: trips + invites, anonymous budget, chat, TikTok feed from the chat (+ collective feed, the team's 38 Vienna videos seeded with `uv run python -m app.seed_feed seed/vienna_links.txt --destination Viena`), polls with deadlines / 3 reminders / auto-closing, itinerary from votes and the feed, expenses with "who owes whom", „Ce ai ratat", AI suggestions within the budget. 260 backend tests and 74 app unit tests pass together; typecheck clean. Nothing has been tried on a phone yet. Step 7 in code: the demo runbook is `DEMO.md` (checklist, each §12 step with taps and commands, fallbacks); the simulated members are driven by `uv run python -m app.demo <command>` (join, budgets, chat-sample, poll, vote, expense, plan, away, digest, status, reset-demo); an end-to-end API test walks the whole demo (`tests/test_integration_flow.py`); the EAS build is configured (`mobile/eas.json`, commands in "How to run"). Left: the share-from-TikTok handler (in progress), the EAS build itself (team's Expo account), the phone setup and a rehearsal. Live events in use: member_joined, budget_status, message_created, feed_item_added, feed_item_updated, feed_reacted, poll_created, poll_voted, poll_option_added, poll_closed, poll_reminder (targeted), itinerary_updated, expenses_updated. On this laptop set `UV_LINK_MODE=copy` before `uv sync` (hardlinks fail). Gemini: set `GEMINI_MODEL` next to `GEMINI_API_KEY` in `backend/.env`, otherwise the AI uses rules. For the demo summary's „Mâine", set `EXPO_PUBLIC_DEMO_TODAY=2026-12-18` in `mobile/.env`.**
 
 Earlier status: **Work is back on the first laptop. The second laptop's five feature branches never reached GitHub, so their work is redone here by five agents in `C:\Users\stefy\weevo-worktrees2\` (rules in `HANDBOOK.md` there), branches `t2/polls`, `t2/feed`, `t2/chat-itinerary`, `t2/expenses-digest`, `t2/suggestions`, all made from `main` at `21c0f3c`. The first round's partial work is saved on GitHub as `wip/polls` (full polls backend + partial screens) and `wip/chat-feed` (feed backend), and the agents reuse it. Each branch is reviewed, merged into `main` and tested together when its agent finishes.**
 
@@ -38,7 +40,11 @@ Previous status: **Work moved to a second laptop on 2026-12-05 evening. `main` h
 
 Checked 2026-12-05 on 3 public clips: `https://www.tiktok.com/oembed?url=...` returns only `embed_product_id` (the video id) and a `player/v1` iframe, whatever the User-Agent. Brief §10 assumed the caption feeds the AI extraction (§11). The feed shows a text card where a thumbnail would be; the player itself shows the caption. See the open decision on the chat below.
 
-### Second laptop (set up 2026-12-05 evening; where the work continues)
+### Third laptop (Venci, set up 2026-12-05 night; where the work continues)
+
+- Node 22.23, npm 10.9, Python 3.14 system-wide; uv 0.13 installed with pip, so run it as `python -m uv` (e.g. `python -m uv run pytest`). PostgreSQL 18.7 portable in `%LOCALAPPDATA%\weevo-postgres` (localhost only, no password; start it with the command in „How to run”). Docker Desktop is installed but not used.
+
+### Second laptop (set up 2026-12-05 evening)
 
 - Everything portable and per-user (no admin rights): Node 26.14 and uv 0.13 in `%LOCALAPPDATA%\weevo-tools\`, Python 3.12 managed by uv, PostgreSQL 18.7 in `%LOCALAPPDATA%\weevo-postgres\` (local connections only, no password).
 - The tools are not on the system PATH: in every new PowerShell run `. $env:LOCALAPPDATA\weevo-tools\env.ps1` first (Git Bash: `source /c/Users/Larisa/AppData/Local/weevo-tools/env.sh`).
@@ -66,10 +72,11 @@ Checked 2026-12-05 on 3 public clips: `https://www.tiktok.com/oembed?url=...` re
 | Testing: a phone on USB through `adb reverse`; remote phones through ngrok | Team, 2026-12-05 |
 | Non-voters: 3 automatic reminders before the deadline; whoever still hasn't voted is left out and only the votes cast count (`silence_rule` default `abstain`) | Team, 2026-12-05; brief §3, §4, §15 |
 | Demo destination: the Vienna Christmas markets. The team sends the TikTok links | Team, 2026-12-05; brief §6, §10, §12, §15 |
-| LLM: probably Gemini 4 Hydrogen (exact model ID and key still to confirm) | Team, 2026-12-05; brief §7, §15 |
+| LLM: Gemini 4 Hydrogen, model id `gemini-4-hydrogen` (checked with the team's key), thinking level `low` (default thinking sometimes took 30 s or returned nothing). Set `GEMINI_MODEL=gemini-4-hydrogen` next to `GEMINI_API_KEY` in `backend/.env` | Team, 2026-12-05; brief §7, §15 |
 | TikToks reach the app through the trip's chat: a link sent in the chat appears in the trip's feed for everyone; the text next to it goes to the AI. A simple chat is now P0 | Team, 2026-12-05; brief §4, §5, §10, §11 |
 | Demo TikTok links: 48 short links from the team (2026-12-05). Checked: 38 are videos that oEmbed accepts (they play); 10 are photo slideshows (`/photo/`), which TikTok doesn't let us embed, so the feed skips them; 1 slideshow was listed twice. They go into `backend/seed/vienna_links.txt` once the feed is merged | Team, 2026-12-05 |
 | Shared LLM helper `backend/app/llm.py`: Gemini (google-genai) when `GEMINI_API_KEY` and `GEMINI_MODEL` are set in `backend/.env`; otherwise every AI feature uses its rule-based fallback | 2026-12-05 |
+| Git: everyone works only on `main`; no feature/WIP branches or worktrees (`CLAUDE.md`) | Team, 2026-12-05 |
 
 ## 3. Open decisions
 
@@ -100,28 +107,26 @@ Each step is one vertical slice (backend + app + tests), tried on a phone before
 - [x] App: private budget input, „3/4 bugete setate", „sub 800 lei/persoană", the "anonymous to the group, not to the server" explanation.
 - [x] Tests: no response ever carries someone else's budget; fewer than 3 budgets → no range.
 
-**Steps 4–6 and the P1 features: in progress in parallel (see the status at the top).**
-
 **Step 4. P0: anonymous vote, deadlines, reminders**
-- [ ] Polls with kind, anonymous flag, deadline; anyone can add options; one vote per person, changeable until the deadline.
-- [ ] Results are totals only. Names only for non-anonymous polls. People who haven't voted only as a number.
-- [ ] Scheduler: 3 reminders to non-voters before the deadline, then automatic closing; non-voters are left out (`abstain`). Live updates over WebSocket.
-- [ ] Reminders as notifications shown by the app (see open decisions); short deadlines (e.g. 2 minutes) for the demo.
+- [x] Polls with kind, anonymous flag, deadline; anyone can add options; one vote per person, changeable until the deadline.
+- [x] Results are totals only. Names only for non-anonymous polls. People who haven't voted only as a number.
+- [x] Scheduler: 3 reminders to non-voters before the deadline, then automatic closing; non-voters are left out (`abstain`). Live updates over WebSocket.
+- [x] Reminders as notifications shown by the app (see open decisions); short deadlines (e.g. 2 minutes) for the demo.
 
 **Step 5. P0: group chat + TikTok feed with voting** *(shape depends on the chat confirmation)*
-- [ ] Simple chat per trip (`messages` table, live over WebSocket). A TikTok link in a message → feed item: video id, AI extraction from the message text (place, category, price in lei, confidence; Pydantic-validated), geocoding.
-- [ ] `GET /trips/{id}/feed` (trip + collective feed of the destination), `POST /feed/{id}/react` (anonymous 👍/👎, totals only).
-- [ ] App: the feed with 👍/👎, „Cât costă?", „Fă din asta un vot". Confidence below 0.6 → confirm or correct the place with one tap.
+- [x] Simple chat per trip (`messages` table, live over WebSocket). A TikTok link in a message → feed item: video id, AI extraction from the message text (place, category, price in lei, confidence; Pydantic-validated), geocoding.
+- [x] `GET /trips/{id}/feed` (trip + collective feed of the destination), `POST /feed/{id}/react` (anonymous 👍/👎, totals only).
+- [x] App: the feed with 👍/👎, „Cât costă?", „Fă din asta un vot". Confidence below 0.6 → confirm or correct the place with one tap.
 
 **Step 6. P0: itinerary from votes**
-- [ ] `GET/POST /trips/{id}/itinerary`, `POST /feed/{id}/to-itinerary`, edit, move, delete; winners of closed activity/stay polls added automatically.
-- [ ] App: day-by-day plan, a "to schedule" bucket, source badges, "open in Maps", „Adaugă în itinerariu" in the feed.
+- [x] `GET/POST /trips/{id}/itinerary`, `POST /feed/{id}/to-itinerary`, edit, move, delete; winners of closed activity/stay polls added automatically.
+- [x] App: day-by-day plan, a "to schedule" bucket, source badges, "open in Maps", „Adaugă în itinerariu" in the feed.
 
 **Step 7. P0: demo-ready**
-- [ ] Demo seed with the team's Vienna links, plus a script for the simulated members (join, set budgets, vote, "away for 3 days").
+- [x] Demo seed with the team's Vienna links, plus a script for the simulated members (join, set budgets, vote, "away for 3 days").
 - [ ] Our own build on both phones (if chosen); full rehearsal of the §12 demo; fixes and polish.
 
-**Step 8. P1, in this order:** „Ce ai ratat" → AI suggestions within the budget → expenses with "who owes whom" in lei.
+**Step 8. P1** (done in code): „Ce ai ratat" → AI suggestions within the budget → expenses with "who owes whom" in lei.
 
 **Step 9. P2, only if time is left:** AI decision extraction from the chat, fuel per kilometre, Revolut link.
 

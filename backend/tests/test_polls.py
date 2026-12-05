@@ -472,18 +472,18 @@ def test_live_events_carry_ids_and_counts_only(client, group):
         vote(client, trip, "Bogdan", public, "Nu")  # the same vote again changes nothing
 
         expected = [
-            {"type": "poll_created", "poll_id": poll["id"]},
-            {"type": "poll_voted", "poll_id": poll["id"], "voted_count": 1, "not_voted_count": 3},
-            {"type": "poll_voted", "poll_id": poll["id"], "voted_count": 2, "not_voted_count": 2},
-            {"type": "poll_option_added", "poll_id": poll["id"]},
-            {"type": "poll_created", "poll_id": public["id"]},
-            {"type": "poll_voted", "poll_id": public["id"], "voted_count": 1, "not_voted_count": 3},
-            {"type": "poll_voted", "poll_id": public["id"], "voted_count": 1, "not_voted_count": 3},
+            {"type": "poll_created", "trip_id": trip.trip_id, "poll_id": poll["id"], "question": poll["question"]},
+            {"type": "poll_voted", "trip_id": trip.trip_id, "poll_id": poll["id"], "voted_count": 1, "not_voted_count": 3},
+            {"type": "poll_voted", "trip_id": trip.trip_id, "poll_id": poll["id"], "voted_count": 2, "not_voted_count": 2},
+            {"type": "poll_option_added", "trip_id": trip.trip_id, "poll_id": poll["id"]},
+            {"type": "poll_created", "trip_id": trip.trip_id, "poll_id": public["id"], "question": public["question"]},
+            {"type": "poll_voted", "trip_id": trip.trip_id, "poll_id": public["id"], "voted_count": 1, "not_voted_count": 3},
+            {"type": "poll_voted", "trip_id": trip.trip_id, "poll_id": public["id"], "voted_count": 1, "not_voted_count": 3},
         ]
         assert events_so_far(client, trip, ana, dana) == [expected, expected]
 
         tick(client, parse(poll["deadline"]) + timedelta(seconds=1))
-        closed = [{"type": "poll_closed", "poll_id": poll["id"], "winning_option_id": option_id(poll, "Nu")}]
+        closed = [{"type": "poll_closed", "trip_id": trip.trip_id, "poll_id": poll["id"], "winning_option_id": option_id(poll, "Nu")}]
         assert events_so_far(client, trip, ana, dana) == [closed, closed]
 
 
@@ -605,10 +605,11 @@ def test_a_winning_activity_lands_in_the_itinerary_and_everyone_refreshes_it(cli
     with live(client, trip, "Ana") as (ana,):
         tick(client, parse(losing["deadline"]) + timedelta(seconds=1))
         (events,) = events_so_far(client, trip, ana)
-    won = {"type": "poll_closed", "poll_id": poll["id"], "winning_option_id": option_id(poll, "Da")}
-    lost = {"type": "poll_closed", "poll_id": losing["id"], "winning_option_id": option_id(losing, "Nu")}
-    assert sorted(events, key=str) == sorted([won, lost, {"type": "itinerary_updated"}], key=str)
-    assert events.index({"type": "itinerary_updated"}) == events.index(won) + 1  # after the commit and poll_closed
+    won = {"type": "poll_closed", "trip_id": trip.trip_id, "poll_id": poll["id"], "winning_option_id": option_id(poll, "Da")}
+    lost = {"type": "poll_closed", "trip_id": trip.trip_id, "poll_id": losing["id"], "winning_option_id": option_id(losing, "Nu")}
+    updated = {"type": "itinerary_updated", "trip_id": trip.trip_id}
+    assert sorted(events, key=str) == sorted([won, lost, updated], key=str)
+    assert events.index(updated) == events.index(won) + 1  # after the commit and poll_closed
 
     itinerary = client.get(f"/trips/{trip.trip_id}/itinerary", headers=trip["Cristi"]).json()
     assert all(day["items"] == [] for day in itinerary["days"])

@@ -100,6 +100,7 @@ def test_the_collective_feed_shows_other_groups_and_the_seed_without_private_det
     assert other_group["id"] == their_a
     assert other_group["in_this_trip"] is True  # we shared the same video
     assert other_group["added_by_name"] is None  # never who, from another group
+    assert other_group["trip_id"] is None  # nor which trip it came from
     assert other_group["caption"] is None  # their chat text stays theirs
     assert other_group["url"] == VIDEO_A  # clean link, without their share parameters
     assert other_group["place_name"] is None
