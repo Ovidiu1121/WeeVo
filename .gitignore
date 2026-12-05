@@ -8,3 +8,6 @@ mobile/ios/
 !.env.example
 *.tsbuildinfo
 *.log
+.venv/
+__pycache__/
+.pytest_cache/

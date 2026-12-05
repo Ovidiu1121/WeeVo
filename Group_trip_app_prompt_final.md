@@ -79,7 +79,7 @@ We have all the base features of the competitors (itinerary, expenses, voting, c
 
 1. **Anonymous budget:** everyone secretly sets their maximum budget, and suggestions fit everyone without revealing who has how much.
 2. **Anonymous vote:** you can be the only one against without anyone knowing.
-3. **Decisions that close themselves:** a deadline on every vote, automatic reminders, and whoever stays silent counts as agreeing.
+3. **Decisions that close themselves:** a deadline on every vote and 3 automatic reminders; whoever still hasn't voted at the deadline is left out, and only the votes cast count.
 4. **AI that centralises:** it extracts decisions, expenses and tasks from the chat and updates the plan by itself.
 5. **Personalised „Ce ai ratat" ("What you missed"):** a summary just for you, for people who don't read the messages.
 6. **TikToks that become votes:** you share from TikTok, the video appears in a vertical feed, and from there you vote or add it to the itinerary.
@@ -99,7 +99,7 @@ Modules 1–6 are the base that every competitor has. Modules 7–12 are our ext
 | 6 | AI suggestions | Proposes stays, activities and restaurants based on the destination, the group's preferences and budget | Base | Yes |
 | 7 | Anonymous budget | Everyone secretly sets their maximum budget; the AI proposes only options that fit everyone, without revealing who has how much (rules in section 8) | Extra | Yes |
 | 8 | Anonymous vote | The organiser can make any poll anonymous; only totals are visible, not who voted what (rules in section 8) | Extra | Yes |
-| 9 | Non-responders | A deadline on every vote; automatic reminders sent by the app (not by the organiser); at the deadline, whoever stays silent counts as agreeing (per-poll `silence_rule`, see section 7) | Extra | Yes |
+| 9 | Non-responders | A deadline on every vote; 3 automatic reminders sent by the app (not by the organiser) to whoever hasn't voted; at the deadline, whoever still hasn't voted is left out and only the votes cast count (per-poll `silence_rule`, default `abstain`, see section 9) | Extra | Yes |
 | 10 | „Ce ai ratat" | Personal summary: decisions made since your last visit, how much you owe, which votes you still have open; plus „ce trebuie să știi mâine" ("what you need to know tomorrow") one day before | Extra | Yes |
 | 11 | TikTok feed | Share from TikTok into the app; the video appears in a vertical feed. On each video: 👍/👎 vote, „Adaugă în itinerariu" ("Add to itinerary"), „Cât costă?" ("How much does it cost?"), „Fă din asta un vot" ("Make this a vote"). Plus a collective feed per destination from all groups (section 10) | Extra | Yes |
 | 12 | Adapted to Romania | Fuel split by car and kilometres, rovinietă and vignettes, cabins and guesthouses that aren't on Booking, lei | Extra | Partial |
@@ -132,7 +132,7 @@ Note: one AI (you) builds all the code. The roles below are how the people on th
 - **Mobile:** the screens, navigation, the share intent for TikTok, the vertical feed.
 - **Backend:** the FastAPI API, database, authentication, realtime, push notifications.
 - **AI:** extracting data from links and the chat, suggestions within the budget, summaries.
-- **Design + pitch:** UI in Figma, the demo data (20–30 TikToks about Budapest at Christmas), the presentation and the business plan.
+- **Design + pitch:** UI in Figma, the demo data (20–30 TikToks about the Vienna Christmas markets), the presentation and the business plan.
 
 ## 7. Technical architecture and stack
 
@@ -159,13 +159,13 @@ The TikTok video reaches the app through Share. The backend enriches it with oEm
 |---|---|---|
 | Mobile | React Native + Expo (**decided by the team**) | WebView for the Embed Player, share intent, simple push. The share intent probably needs a development build, not Expo Go: to be checked |
 | Backend | Python 3.12, FastAPI, Pydantic | The team already works in Python; Pydantic validates the LLM outputs |
-| Database and authentication | Team-managed Postgres and our own authentication (**decided by the team**) | The FastAPI backend controls access |
+| Database and authentication | Team-managed Postgres and our own authentication (**decided by the team**). Authentication = guest sessions: a display name plus a random access token kept in the phone's secure storage; no email, no password | The FastAPI backend controls access; joining takes one tap |
 | Realtime | WebSockets in FastAPI (**decided by the team**) | Chat and live vote updates |
 | Scheduler | APScheduler in the backend | Vote deadlines, reminders, automatic poll closing |
-| AI | LLM through an API, with JSON output (provider: **Open decision**) | Extraction, suggestions, summaries |
+| AI | LLM through an API, with JSON output (provider: **probably Gemini 4 Hydrogen**, to be confirmed) | Extraction, suggestions, summaries |
 | Geocoding | OpenStreetMap Nominatim (free) or Google Places | Coordinates for the map from the extracted place name |
 | Push | Expo Notifications / Firebase Cloud Messaging | Reminders and the daily summary |
-| Hosting | The FastAPI backend runs on a team laptop and is exposed to the phones through ngrok (**probably**; to be confirmed by the team) | No deploy step; the backend can be debugged directly on the laptop |
+| Hosting | The FastAPI backend runs on a team laptop and is exposed to the phones through ngrok (**decided by the team**); a phone on USB reaches it through `adb reverse` | No deploy step; the backend can be debugged directly on the laptop |
 
 ## 8. Anonymity rules (must hold everywhere; key to our credibility with the jury)
 
@@ -181,19 +181,21 @@ The TikTok video reaches the app through Share. The backend enriches it with oEm
 
 | Table | Main fields | Notes |
 |---|---|---|
-| `users` | id, name, avatar_url, push_token | |
+| `users` | id, name, avatar_url, push_token, token_hash | `token_hash` = SHA-256 of the guest access token; the token itself is never stored |
 | `trips` | id, name, destination, start_date, end_date, currency, invite_code, created_by | currency defaults to RON |
 | `trip_members` | trip_id, user_id, role (owner/member), last_seen_at | last_seen_at feeds „Ce ai ratat" |
 | `budgets` | trip_id, user_id, max_amount, currency | **Private.** Only the owner sees their own amount |
-| `polls` | id, trip_id, question, kind (destination/dates/stay/activity/other), is_anonymous, deadline, silence_rule (agree/abstain), status | silence_rule decides what happens to people who don't vote |
+| `polls` | id, trip_id, question, kind (destination/dates/stay/activity/other), is_anonymous, deadline, silence_rule (agree/abstain, default abstain), status, created_by, closed_at, winning_option_id, reminders_sent | silence_rule decides what happens to people who don't vote; reminders_sent counts the automatic reminders (at most 3); winning_option_id is fixed when the poll closes |
 | `poll_options` | id, poll_id, label, price_estimate, feed_item_id | an option can come from a TikTok |
 | `votes` | poll_id, option_id, user_id, value | for an anonymous poll, only totals are returned |
-| `feed_items` | id, trip_id, destination_key, url, platform, video_id, author, caption, thumbnail_url, place_name, lat, lng, category, price_estimate, added_by | empty trip_id = only in the collective feed |
+| `feed_items` | id, trip_id, destination_key, url, platform, video_id, author, caption, thumbnail_url, place_name, lat, lng, category, price_estimate, added_by, confidence | empty trip_id = only in the collective feed; confidence comes from the AI extraction |
 | `feed_reactions` | feed_item_id, user_id, value (+1/−1) | anonymous to the group |
 | `itinerary_items` | id, trip_id, day, start_time, title, place_name, lat, lng, cost_estimate, source (poll/feed/manual) | |
 | `expenses` | id, trip_id, paid_by, amount, currency, description, split_type | |
 | `expense_shares` | expense_id, user_id, amount | |
 | `messages` | id, trip_id, user_id, text, created_at | |
+
+Every table also has `created_at`.
 
 **Main endpoints (FastAPI, REST + WebSocket):**
 
@@ -215,6 +217,24 @@ The TikTok video reaches the app through Share. The backend enriches it with oEm
 | GET | `/trips/{id}/digest` | The „Ce ai ratat" summary for the current user |
 | POST | `/trips/{id}/suggestions` | AI suggestions within the group's budget |
 | WS | `/trips/{id}/live` | Chat and real-time updates |
+
+**Supporting endpoints** (added 2026-12-05, for guest sessions and the app screens):
+
+| Method | Route | What it does |
+|---|---|---|
+| POST | `/auth/guest` | Creates a guest session from a display name; returns the access token once |
+| GET/PATCH | `/me` | Your own profile (name) |
+| PUT | `/me/push-token` | Saves the phone's push token |
+| GET | `/trips` | The trips you're a member of |
+| GET | `/trips/{id}` | Trip details, members, invite code |
+| GET | `/trips/{id}/budget` | Your own budget only |
+| GET | `/trips/{id}/polls` | The trip's polls |
+| GET | `/polls/{id}` | One poll with its options |
+| POST | `/polls/{id}/options` | Adds an option (anyone in the trip) |
+| PATCH | `/feed/{id}` | Confirms or corrects what the AI extracted |
+| PATCH/DELETE | `/itinerary/{id}` | Edits, moves or deletes an itinerary item |
+| POST | `/trips/{id}/seen` | Updates your `last_seen_at` (feeds „Ce ai ratat") |
+| GET | `/j/{code}` | Invite web page that opens the app |
 
 ## 10. TikTok integration: what is and isn't possible
 
@@ -241,7 +261,8 @@ Videos can play inside our app, in a vertical feed like TikTok's, but only video
 - TikTok announced that the old Embed Videos will be retired, so we use the Embed Player directly.
 - If the author deletes a video, it also disappears from our feed. We still keep the place the AI extracted, so the idea isn't lost.
 - Swiping through a WebView isn't as smooth as in TikTok. **Test this first:** a prototype that shows 3 links one below the other.
-- For the demo, the feed is filled by hand with 20–30 links about Budapest at Christmas.
+- For the demo, the feed is filled by hand with 20–30 links about the Vienna Christmas markets.
+- **Checked 2026-12-05:** oEmbed now returns only the video ID and the `player/v1` iframe: no caption, author or thumbnail. Where the AI gets the clip's text is being decided (see PROGRESS.md).
 - Alternative for a feed that fills itself: the YouTube Data API allows official search for Shorts (after the hackathon).
 
 ## 11. AI: pipelines and prompts
@@ -278,10 +299,10 @@ If the caption does not name a specific place, set place_name to null and confid
 
 ## 12. Demo flow for the jury (3–4 minutes)
 
-The demo follows a group of 4 friends going to Budapest at Christmas. It runs on 2 phones (the organiser + one member); the other members are simulated.
+The demo follows a group of 4 friends going to the Vienna Christmas markets. It runs on 2 phones (the organiser + one member); the other members are simulated.
 
 1. **The hook (15 s):** a screenshot of a WhatsApp group with 200 unread messages. „Cine a organizat o vacanță în grup știe cum arată asta." ("Anyone who has organised a group vacation knows what this looks like.")
-2. **Create and invite (20 s):** the organiser creates „Budapesta, 19–22 decembrie", and the others join through the link.
+2. **Create and invite (20 s):** the organiser creates „Viena, 19–22 decembrie", and the others join through the link.
 3. **Anonymous budget (40 s):** everyone sets their budget in secret. The screen shows „4/4 bugete setate" ("4/4 budgets set"), and the accommodation suggestions automatically fit everyone. „Nimeni n-a trebuit să spună cât are." ("Nobody had to say how much they have.")
 4. **TikTok feed (60 s):**
    - A live share from TikTok into the app; the video appears in the feed with the place extracted by the AI.
@@ -349,12 +370,12 @@ The extras that bring users in (anonymous budget, anonymous vote, reminders) sta
 
 - [ ] App name
 - [x] Mobile framework: React Native (Expo) (decided)
-- [ ] Hosting: FastAPI on a laptop + ngrok (probably)
+- [x] Hosting: FastAPI on a laptop + ngrok (decided); joining through guest sessions
 - [x] Our own Postgres, authentication and FastAPI WebSockets; section 9 approved by the team.
-- [ ] Which LLM we use, and who pays for the API key
+- [ ] Which LLM we use, and who pays for the API key (probably Gemini 4 Hydrogen)
 - [ ] Who has which role
-- [ ] Demo destination and dates (proposal: Budapest at Christmas, 19–22 December)
-- [ ] Default when someone stays silent on a vote: „de acord" (agree) or „se abține" (abstain)
+- [x] Demo destination: the Vienna Christmas markets (dates: proposal 19–22 December)
+- [x] Silence on a vote: 3 automatic reminders, then „se abține" (abstain): only the votes cast count
 
 ---
 
