@@ -211,6 +211,7 @@ The poll creation request supplies the question, kind, anonymity flag, deadline 
 |---|---|---|
 | POST | `/trips` | Creates a trip, returns invite_code |
 | POST | `/trips/join` | Joins a trip with invite_code |
+| POST | `/trips/{id}/leave` | Leaves the trip (204; 409 `settle_expenses_first` while you owe or are owed money). Your private budget goes with you; the next member becomes owner if the owner leaves; live event `member_left` (added 2026-12-06; the app's "Leave trip" button is at the bottom of the trip home) |
 | PUT | `/trips/{id}/budget` | Sets your own private budget once the trip has at least three members. A smaller trip receives HTTP 409 with `budget_needs_three_members`. |
 | GET | `/trips/{id}/budget/status` | How many people have set a budget + the rounded range; nothing individual |
 | POST | `/trips/{id}/polls` | Creates a poll (anonymous or not, with a deadline) |

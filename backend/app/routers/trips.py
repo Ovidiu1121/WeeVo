@@ -1,12 +1,13 @@
 import secrets
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, Request, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..balances import ZERO, net_balances
 from ..db import SessionDep
-from ..models import Trip, TripMember, User
+from ..models import Budget, Trip, TripMember, User
 from ..schemas import JoinIn, MemberOut, TripDetail, TripIn, TripSummary
 from ..security import UserDep
 
@@ -138,3 +139,33 @@ async def read_trip(trip_id: int, request: Request, session: SessionDep, user: U
     trip = await session.get(Trip, trip_id)
     assert trip is not None  # membership implies the trip exists
     return await trip_detail(request, session, trip, member.role)
+
+
+@router.post("/trips/{trip_id}/leave", status_code=status.HTTP_204_NO_CONTENT)
+async def leave_trip(trip_id: int, request: Request, session: SessionDep, user: UserDep) -> Response:
+    """Leaves the trip. 409 settle_expenses_first while the leaver owes or is owed money (the balances must
+    keep adding up). Their private budget goes with them; chat messages, votes and expenses already settled
+    stay. When the owner leaves, the member who joined first becomes the owner."""
+    user_id = user.id
+    member = await require_member(session, trip_id, user_id)
+    balances = await net_balances(session, trip_id, request.app.state.settings.eur_to_ron)
+    if balances.get(user_id, ZERO) != ZERO:
+        raise HTTPException(status.HTTP_409_CONFLICT, "settle_expenses_first")
+    was_owner = member.role == "owner"
+    budget = await session.get(Budget, (trip_id, user_id))
+    if budget is not None:
+        await session.delete(budget)
+    await session.delete(member)
+    await session.flush()
+    if was_owner:
+        heir = await session.scalar(
+            select(TripMember).where(TripMember.trip_id == trip_id).order_by(TripMember.created_at, TripMember.user_id)
+        )
+        if heir is not None:
+            heir.role = "owner"
+    member_count = await session.scalar(select(func.count()).select_from(TripMember).where(TripMember.trip_id == trip_id)) or 0
+    await session.commit()
+    await request.app.state.hub.broadcast(
+        trip_id, {"type": "member_left", "trip_id": trip_id, "member_count": member_count}
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

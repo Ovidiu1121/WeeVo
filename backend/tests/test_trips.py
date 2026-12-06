@@ -62,3 +62,42 @@ def test_invite_page_opens_the_app_and_shows_the_code(client, make_guest, make_t
     assert "<script>alert(1)</script>" not in page.text
 
     assert client.get("/j/ZZZZZZ").status_code == 404
+
+
+def test_leave_a_trip(client, make_group):
+    trip, (ana, bogdan, cristi) = make_group("Ana", "Bogdan", "Cristi")
+    client.put(f"/trips/{trip['id']}/budget", json={"max_amount": 900}, headers=bogdan)
+    token = ana["Authorization"].removeprefix("Bearer ")
+    with client.websocket_connect(f"/trips/{trip['id']}/live?token={token}") as live:
+        assert client.post(f"/trips/{trip['id']}/leave", headers=bogdan).status_code == 204
+        event = live.receive_json()
+    assert event == {"type": "member_left", "trip_id": trip["id"], "member_count": 2}
+    assert client.get(f"/trips/{trip['id']}", headers=bogdan).status_code == 404
+    assert [t["id"] for t in client.get("/trips", headers=bogdan).json()] == []
+    detail = client.get(f"/trips/{trip['id']}", headers=ana).json()
+    assert [m["name"] for m in detail["members"]] == ["Ana", "Cristi"]
+    # Their private budget left with them; they can come back with the code.
+    assert client.get(f"/trips/{trip['id']}/budget/status", headers=ana).json()["set_count"] == 0
+    assert client.post("/trips/join", json={"invite_code": trip["invite_code"]}, headers=bogdan).status_code == 200
+
+
+def test_the_owner_leaving_hands_the_trip_to_the_next_member(client, make_group):
+    trip, (ana, bogdan, cristi) = make_group("Ana", "Bogdan", "Cristi")
+    assert client.post(f"/trips/{trip['id']}/leave", headers=ana).status_code == 204
+    roles = {m["name"]: m["role"] for m in client.get(f"/trips/{trip['id']}", headers=cristi).json()["members"]}
+    assert roles == {"Bogdan": "owner", "Cristi": "member"}
+
+
+def test_leaving_needs_settled_expenses_and_membership(client, make_group, make_guest, user_id):
+    trip, (ana, bogdan) = make_group("Ana", "Bogdan")
+    response = client.post(
+        f"/trips/{trip['id']}/expenses",
+        json={"description": "Dinner", "amount": 100, "currency": "RON", "paid_by": user_id(ana)},
+        headers=ana,
+    )
+    assert response.status_code == 201, response.text
+    for headers in (ana, bogdan):
+        response = client.post(f"/trips/{trip['id']}/leave", headers=headers)
+        assert (response.status_code, response.json()["detail"]) == (409, "settle_expenses_first")
+    assert client.post(f"/trips/{trip['id']}/leave", headers=make_guest("Eve")).status_code == 404
+    assert client.post(f"/trips/{trip['id']}/leave").status_code == 401

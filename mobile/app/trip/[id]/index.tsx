@@ -1,8 +1,8 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Text } from '../../../src/Typography';
-import { Pressable, RefreshControl, Share, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, Share, StyleSheet, View } from 'react-native';
 import { endpoints, errorMessage, type TripDetail } from '../../../src/api';
 import { formatDateRange } from '../../../src/dates';
 import { Avatar, AvatarStack, Icon, icons, Pill, PillButton, SectionLabel, Title, text } from '../../../src/design';
@@ -42,6 +42,7 @@ export default function TripScreen() {
       setNotice(`${String(event.name)} joined the trip.`);
       void queryClient.invalidateQueries({ queryKey: ['trips'] });
     }
+    if (event.type === 'member_left') void queryClient.invalidateQueries({ queryKey: ['trips'] });
     // Prefix match: refetches the trip and every feature query keyed ['trip', id, ...].
     void queryClient.invalidateQueries({ queryKey: ['trip', id] });
     handleFeatureEvent(event, { tripId: id, queryClient, notify: setNotice });
@@ -96,6 +97,7 @@ export default function TripScreen() {
       <FeedCard trip={data} />
       <ItineraryCard trip={data} />
       <OffersCard tripId={data.id} />
+      <LeaveTrip trip={data} />
     </Screen>
   );
 }
@@ -156,7 +158,32 @@ function InviteCard({ trip }: { trip: TripDetail }) {
   );
 }
 
+/** "Leave trip", after a confirmation. Not possible while you owe or are owed money (settle_expenses_first). */
+function LeaveTrip({ trip }: { trip: TripDetail }) {
+  const queryClient = useQueryClient();
+  const leave = useMutation({
+    mutationFn: () => endpoints.leaveTrip(trip.id),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: ['trip', trip.id] });
+      void queryClient.invalidateQueries({ queryKey: ['trips'] });
+      router.dismissTo('/');
+    },
+  });
+  const confirm = () =>
+    Alert.alert(`Leave ${trip.name}?`, 'You will no longer see its chat, polls and plans. You can join again with the invite code.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Leave', style: 'destructive', onPress: () => leave.mutate() },
+    ]);
+  return (
+    <View style={local.leave}>
+      {leave.error && <ErrorText>{errorMessage(leave.error)}</ErrorText>}
+      <PillButton title="Leave trip" variant="outline" busy={leave.isPending} onPress={confirm} />
+    </View>
+  );
+}
+
 const local = StyleSheet.create({
+  leave: { marginTop: 12, gap: 8 },
   brand: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginTop: 8 },
   subtitle: { color: colors.ink, fontSize: 14, lineHeight: 20 },

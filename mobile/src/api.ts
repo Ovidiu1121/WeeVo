@@ -85,6 +85,7 @@ export const endpoints = {
   createTrip: (body: NewTrip) => api<TripDetail>('/trips', { method: 'POST', body }),
   joinTrip: (inviteCode: string) =>
     api<TripDetail>('/trips/join', { method: 'POST', body: { invite_code: inviteCode } }),
+  leaveTrip: (id: number) => api<void>(`/trips/${id}/leave`, { method: 'POST' }),
 };
 
 export function liveUrl(tripId: number, token: string): string {
@@ -97,6 +98,7 @@ const MESSAGES: Record<string, string> = {
   trip_not_found: "That trip doesn't exist or you're not a member of it.",
   invalid_token: 'Your session has expired. Please sign in again.',
   invalid_input: 'Please check what you entered.',
+  settle_expenses_first: 'Settle your expenses first: you can leave once you owe nothing and nobody owes you.',
 };
 
 /** Each feature registers the English messages for its own error codes. */
