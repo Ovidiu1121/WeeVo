@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Text } from '../../Typography';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { colors, fonts } from '../../theme';
 import { Card, Muted } from '../../ui';
 import type { Poll, PollOption } from './api';
@@ -154,17 +155,12 @@ export function OptionRow({
         pressed && local.pressed,
       ]}
     >
+      {option.votes !== null && <View pointerEvents="none" style={[local.shareFill, {width: `${sharePercent(option.votes,poll.voted_count)}%`}]} />}
       <View style={local.optionHead}>
-        {canVote && <View style={[local.radio, checked && local.radioChecked]} />}
         <Text style={local.optionLabel}>{option.label}</Text>
-        {option.votes !== null && <Text style={local.optionVotes}>{option.votes}</Text>}
+        {option.votes !== null && <Text style={local.optionVotes}>{votesText}</Text>}
       </View>
       {details.length > 0 && <Text style={local.optionDetails}>{details.join(' · ')}</Text>}
-      {option.votes !== null && (
-        <View style={local.bar}>
-          <View style={[local.barFill, { width: `${sharePercent(option.votes, poll.voted_count)}%` }]} />
-        </View>
-      )}
       {voters !== '' && <Text style={local.optionDetails}>{voters}</Text>}
     </Pressable>
   );
@@ -189,7 +185,7 @@ const local = StyleSheet.create({
   chipText: { color: colors.ink, fontSize: 15, fontWeight: '600' },
   chipTextSelected: { fontWeight: '700' },
   switchRow: {
-    minHeight: 64,
+    minHeight: 54,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -216,8 +212,10 @@ const local = StyleSheet.create({
   section: { color: colors.ink, fontFamily: fonts.heading, fontWeight: 'bold', fontSize: 21, marginTop: 4 },
   question: { color: colors.ink, fontSize: 18, fontWeight: '700' },
   outcome: { color: colors.ink, fontSize: 16, fontWeight: '700' },
+  shareFill: { position: 'absolute', top: 0, left: 0, bottom: 0, backgroundColor: colors.selected },
   option: {
-    minHeight: 64,
+    overflow: 'hidden',
+    minHeight: 54,
     backgroundColor: colors.card,
     borderColor: colors.rule,
     borderWidth: 1.5,
@@ -226,7 +224,7 @@ const local = StyleSheet.create({
     gap: 8,
     justifyContent: 'center',
   },
-  optionChecked: { borderColor: colors.ink, backgroundColor: colors.notice },
+  optionChecked: { borderColor: colors.ink, borderWidth: 2, backgroundColor: colors.notice },
   optionWinner: { borderColor: colors.ink, backgroundColor: colors.accent },
   optionHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.muted },

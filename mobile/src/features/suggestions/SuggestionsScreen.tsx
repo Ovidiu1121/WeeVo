@@ -1,10 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { errorMessage } from '../../api';
+import { Text } from '../../Typography';
+import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { Back } from '../../TripChrome';
+import { formatDateRange } from '../../dates';
+import { endpoints, errorMessage } from '../../api';
 import { colors } from '../../theme';
-import { Button, Card, ErrorText, Muted, Notice, Screen } from '../../ui';
+import { Badge, Button, Card, ErrorText, Heading, Muted, Notice, Screen } from '../../ui';
 import { addToItinerary, createPoll, pollErrorMessage, readSuggestions, suggestionsKey } from './api';
 import {
   canMakePoll,
@@ -68,23 +71,28 @@ function SuggestionItem({
   onToggle: () => void;
   onAdd: () => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   return (
     <Card>
-      <Text style={local.badge}>Within everyone's budget</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Details for ${suggestion.title}`} accessibilityState={{expanded}} onPress={() => setExpanded(!expanded)}>
+      <View style={{minHeight: 126}} />
+      <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}><Badge tone="lavender">Fits everyone's budget</Badge><Muted>{suggestion.category}</Muted></View>
       <Text accessibilityRole="header" style={local.itemTitle}>{suggestion.title}</Text>
       <Text style={local.price}>
         {priceLabel(suggestion.price_estimate_ron)}
         {suggestion.price_note ? <Text style={local.note}> · {suggestion.price_note}</Text> : null}
       </Text>
-      <Muted>{suggestion.description}</Muted>
+      </Pressable>
+      {expanded && <><Muted>{suggestion.description}</Muted>
       {suggestion.place_name && suggestion.place_name !== suggestion.title && (
         <Text style={local.place}>📍 {suggestion.place_name}</Text>
       )}
       {suggestion.confidence < 0.6 && <Text style={local.note}>The price is a rough estimate: check it before you book.</Text>}
+      </>}
       {addError && <ErrorText>{addError}</ErrorText>}
       <View style={local.actions}>
         <Button
-          title={added ? 'Added to itinerary ✓' : 'Add to itinerary'}
+          title={added ? 'Added ✓' : 'Add to plan'}
           variant="secondary"
           busy={adding}
           disabled={added}
@@ -109,6 +117,7 @@ function SuggestionItem({
 
 export function SuggestionsScreen({ tripId }: { tripId: number }) {
   const queryClient = useQueryClient();
+  const [filters, setFilters] = useState(false);
   const [tab, setTab] = useState<CategoryTab>('all');
   // Kept across tabs: a poll can mix a stay seen under "Stays" with one seen under "All".
   const [chosen, setChosen] = useState<PricedSuggestion[]>([]);
@@ -147,12 +156,17 @@ export function SuggestionsScreen({ tripId }: { tripId: number }) {
     setChosen(ids.map(id => known.find(item => item.id === id)).filter((item): item is PricedSuggestion => item !== undefined));
   }
 
+  const trip = useQuery({queryKey: ['trip',tripId], queryFn: () => endpoints.trip(tripId)});
   const data = query.data;
   const suggestions = data ? withPrice(data.suggestions) : [];
   return (
-    <Screen refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}>
-      <Stack.Screen options={{ title: 'Budget suggestions' }} />
-      <Tabs value={tab} onChange={setTab} />
+    <Screen full refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}>
+      <Stack.Screen options={{headerShown: false}} />
+      <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}><Back to={`/trip/${tripId}`} /><Badge tone="lavender">Fits everyone's budget</Badge></View>
+      <Heading>AI suggestions</Heading>
+      {trip.data && <Muted>{trip.data.destination} · {formatDateRange(trip.data.start_date,trip.data.end_date)} · Individual limits stay private</Muted>}
+      <Pressable accessibilityRole="button" accessibilityState={{expanded: filters}} onPress={() => setFilters(!filters)}><Muted>Filter · {TABS.find(item => item.key === tab)?.label}  ⌄</Muted></Pressable>
+      {filters && <Tabs value={tab} onChange={setTab} />}
       {query.isPending && <Muted>Looking for options that fit everyone's budget…</Muted>}
       {query.isError && (
         <>
@@ -163,11 +177,6 @@ export function SuggestionsScreen({ tripId }: { tripId: number }) {
       {data && !data.ready && <Notice>{notReadyText(data.budgets_set, data.members)}</Notice>}
       {data?.ready && (
         <>
-          <Notice>
-            {data.range_label ? `All fit ${data.range_label}. ` : ''}
-            {PRIVACY_LINE}
-          </Notice>
-          {SOURCE_TEXT[data.generated_by] !== '' && <Muted>{SOURCE_TEXT[data.generated_by]}</Muted>}
           {suggestions.length === 0 && (
             <Muted>
               {data.generated_by === 'none'
@@ -188,6 +197,11 @@ export function SuggestionsScreen({ tripId }: { tripId: number }) {
               onAdd={() => add.mutate(suggestion)}
             />
           ))}
+          <Notice>
+            {data.range_label ? `All fit ${data.range_label}. ` : ''}
+            {PRIVACY_LINE}
+          </Notice>
+          {SOURCE_TEXT[data.generated_by] !== '' && <Muted>{SOURCE_TEXT[data.generated_by]}</Muted>}
         </>
       )}
       {chosen.length > 0 && (
@@ -243,7 +257,7 @@ const local = StyleSheet.create({
   price: { color: colors.ink, fontSize: 17, fontWeight: '700' },
   note: { color: colors.muted, fontSize: 14, fontWeight: '400' },
   place: { color: colors.muted, fontSize: 14 },
-  actions: { gap: 8, marginTop: 4 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   choose: {
     minHeight: 48,
     borderRadius: 24,

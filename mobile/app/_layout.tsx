@@ -1,3 +1,7 @@
+import { useFonts } from 'expo-font';
+import { Poppins_700Bold } from '@expo-google-fonts/poppins/700Bold';
+import { Montserrat_500Medium } from '@expo-google-fonts/montserrat/500Medium';
+import { Montserrat_600SemiBold } from '@expo-google-fonts/montserrat/600SemiBold';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'react-native';
@@ -7,6 +11,7 @@ import { IncomingShare } from '../src/features/chat/IncomingShare';
 import { useRegisterPushToken } from '../src/features/polls/pushToken';
 import { SessionProvider, useSession } from '../src/session';
 import { colors } from '../src/theme';
+import { TripDock } from '../src/TripChrome';
 import { WelcomeScreen } from '../src/WelcomeScreen';
 
 const queryClient = new QueryClient({
@@ -46,12 +51,15 @@ function Navigation() {
         <Stack.Screen name="trip/[id]/offers" options={{ title: 'Book & save' }} />
       </Stack>
       {/* Links shared from TikTok into the app (chat feature). */}
+      <TripDock />
       <IncomingShare />
     </>
   );
 }
 
 export default function RootLayout() {
+  const [ready, fontError] = useFonts({ PoppinsBold: Poppins_700Bold, Montserrat: Montserrat_500Medium, MontserratSemiBold: Montserrat_600SemiBold });
+  if (!ready && !fontError) return null;
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>

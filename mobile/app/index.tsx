@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Text } from '../src/Typography';
+import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { endpoints, errorMessage, type TripSummary } from '../src/api';
 import { formatDateRange } from '../src/dates';
 import { AddPhoneCard } from '../src/features/invites/AddPhoneCard';
@@ -8,7 +9,7 @@ import { InvitesSection } from '../src/features/invites/InvitesSection';
 import { useSession } from '../src/session';
 import { membersLabel } from '../src/text';
 import { colors } from '../src/theme';
-import { Button, Card, ErrorText, Heading, Muted, Screen } from '../src/ui';
+import { Brand, Button, Card, ErrorText, Heading, Muted, Screen } from '../src/ui';
 
 export default function MyTrips() {
   const { session } = useSession();
@@ -16,6 +17,7 @@ export default function MyTrips() {
 
   return (
     <Screen refreshControl={<RefreshControl refreshing={trips.isRefetching} onRefresh={() => void trips.refetch()} />}>
+      <Brand />
       <Heading>Hi, {session?.user.name}!</Heading>
       <InvitesSection />
       <AddPhoneCard />

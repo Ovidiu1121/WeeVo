@@ -1,6 +1,8 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Text } from '../../../../src/Typography';
+import { RefreshControl, StyleSheet, View } from 'react-native';
+import { Back } from '../../../../src/TripChrome';
 import { errorMessage } from '../../../../src/api';
 import { OptionRow, SectionTitle, Tag } from '../../../../src/features/polls/components';
 import { useAddOption, useNow, usePoll, useVote } from '../../../../src/features/polls/hooks';
@@ -15,7 +17,7 @@ import {
   votedSummary,
 } from '../../../../src/features/polls/rules';
 import { colors, fonts } from '../../../../src/theme';
-import { Button, Card, ErrorText, Field, Muted, Notice, Screen } from '../../../../src/ui';
+import { Badge, Button, Card, ErrorText, Field, Muted, Notice, Screen } from '../../../../src/ui';
 
 /** One poll: vote or change your vote until the deadline, see what the group may see, add options. */
 export default function PollScreen() {
@@ -28,6 +30,7 @@ export default function PollScreen() {
   const open = poll.data?.status === 'open';
   const now = useNow(open ? 1_000 : null);
 
+  const [more, setMore] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const [newLabel, setNewLabel] = useState('');
   const [optionProblem, setOptionProblem] = useState<string | null>(null);
@@ -72,8 +75,10 @@ export default function PollScreen() {
   }
 
   return (
-    <Screen refreshControl={<RefreshControl refreshing={poll.isRefetching} onRefresh={() => void poll.refetch()} />}>
-      <Stack.Screen options={{ title: open ? 'Open poll' : 'Closed poll' }} />
+    <Screen full dock refreshControl={<RefreshControl refreshing={poll.isRefetching} onRefresh={() => void poll.refetch()} />}>
+      <Stack.Screen options={{headerShown: false}} />
+      <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}><Back to={`/trip/${tripId}/polls`} /><Badge tone="peach">{canVote ? `Closes in ${countdownText(msLeft)}` : open ? 'Closing…' : 'Closed'}</Badge></View>
+      <Card>
       <View style={local.tags}>
         <Tag>{kindLabel(data.kind)}</Tag>
         <Tag>{data.is_anonymous ? 'Anonymous' : 'Public'}</Tag>
@@ -81,26 +86,9 @@ export default function PollScreen() {
       <Text accessibilityRole="header" style={local.question}>
         {data.question}
       </Text>
-      <Muted>Proposed by {data.created_by_name}</Muted>
 
-      <Card>
-        {open ? (
-          <View accessible accessibilityLabel={canVote ? `Closes in ${countdownText(msLeft)}` : 'The poll is closing now'}>
-            <Text style={local.countdownLabel}>{canVote ? 'Closes in' : 'Deadline passed'}</Text>
-            <Text style={local.countdown}>{canVote ? countdownText(msLeft) : 'Closing…'}</Text>
-          </View>
-        ) : (
-          <Text accessibilityLiveRegion="polite" style={local.outcome}>
-            {outcomeText(data)}
-          </Text>
-        )}
-        <Text style={local.summary}>{votedSummary(data.voted_count, data.members, !open)}</Text>
-        {open && <Muted>{remindersText(data.reminders_sent)}</Muted>}
-      </Card>
 
-      {mode === 'hidden' && <Notice>Results appear when the poll closes. Until then you only see how many voted.</Notice>}
 
-      <SectionTitle>{canVote ? (data.my_option_id === null ? 'Pick an option' : 'Your vote') : 'Options'}</SectionTitle>
       <View accessibilityRole="radiogroup" style={local.options}>
         {data.options.map(option => (
           <OptionRow
@@ -119,6 +107,13 @@ export default function PollScreen() {
       )}
       {vote.error && <ErrorText>{errorMessage(vote.error)}</ErrorText>}
 
+      </Card>
+      <Card tone="lavender"><Text style={local.summary}>{votedSummary(data.voted_count, data.members, !open)}</Text>
+        {open ? <Muted>{remindersText(data.reminders_sent)}</Muted> : <Muted>{outcomeText(data)}</Muted>}</Card>
+      {mode === 'hidden' && <Notice>Results appear when the poll closes. Until then you only see how many voted.</Notice>}
+
+      <Button title={more ? 'Hide poll details' : 'Poll details & options'} variant="secondary" onPress={() => setMore(!more)} />
+      {more && <><Muted>Proposed by {data.created_by_name}</Muted>
       {canVote && (
         <Card>
           <Field
@@ -141,7 +136,7 @@ export default function PollScreen() {
           ? "Anonymous to the group, not to the server: the server knows who voted so it can allow one vote per person and remind those who haven't voted. Nobody in the group sees what you voted; people who haven't voted appear only as a count."
           : "Public poll: everyone sees who voted for what. People who haven't voted appear only as a count."}
       </Muted>
-      <Muted>At the deadline the poll closes by itself. Only votes cast count; in a tie nobody wins.</Muted>
+      <Muted>At the deadline the poll closes by itself. Only votes cast count; in a tie nobody wins.</Muted></>}
     </Screen>
   );
 }

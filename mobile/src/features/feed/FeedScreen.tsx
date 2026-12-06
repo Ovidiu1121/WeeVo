@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { FlatList, Modal, Pressable, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Text } from '../../Typography';
+import { FlatList, Image, Modal, Pressable, StatusBar, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { endpoints, errorMessage } from '../../api';
 import { openOnTikTok, type PagerClip, ClipPager } from '../../PrototypeFeed';
@@ -54,6 +55,7 @@ function clipOf(item: FeedItem): PagerClip {
 export function FeedScreen({ tripId, initialScope }: { tripId: number; initialScope: FeedScope }) {
   const queryClient = useQueryClient();
   const trip = useQuery({ queryKey: ['trip', tripId], queryFn: () => endpoints.trip(tripId) });
+  const [scopeMenu, setScopeMenu] = useState(false);
   const [scope, setScope] = useState<FeedScope>(initialScope);
   const feed = useQuery({ queryKey: feedKey(tripId, scope), queryFn: () => readFeed(tripId, scope) });
 
@@ -191,8 +193,8 @@ export function FeedScreen({ tripId, initialScope }: { tripId: number; initialSc
   const visibleIndex = Math.min(index, Math.max(0, items.length - 1));
 
   return (
-    <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={local.screen}>
-      <StatusBar barStyle="dark-content" />
+    <SafeAreaView edges={['top', 'left', 'right']} style={local.screen}>
+      <StatusBar barStyle="light-content" />
       <View style={local.header}>
         <Pressable
           accessibilityRole="button"
@@ -203,14 +205,14 @@ export function FeedScreen({ tripId, initialScope }: { tripId: number; initialSc
           <Text style={local.backText}>←</Text>
         </Pressable>
         <View style={local.headerText}>
-          <Text accessibilityRole="header" style={local.heading}>Trip ideas</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Choose feed" accessibilityState={{expanded: scopeMenu}} onPress={() => setScopeMenu(!scopeMenu)}><Text style={local.heading}>▸  TikTok Feed  ⌄</Text></Pressable>
           <Text style={local.subheading} numberOfLines={1}>
             {destination ? `${destination} · ` : ''}{items.length > 0 ? `${visibleIndex + 1} / ${items.length}` : clipsLabel(0)}
           </Text>
         </View>
       </View>
 
-      <View accessibilityRole="tablist" style={local.tabs}>
+      {scopeMenu && <View accessibilityRole="tablist" style={local.tabs}>
         {TABS.map(tab => {
           const selected = tab.scope === scope;
           return (
@@ -218,14 +220,14 @@ export function FeedScreen({ tripId, initialScope }: { tripId: number; initialSc
               key={tab.scope}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
-              onPress={() => switchTo(tab.scope)}
+              onPress={() => { switchTo(tab.scope); setScopeMenu(false); }}
               style={[local.tab, selected && local.tabSelected]}
             >
               <Text style={[local.tabText, selected && local.tabTextSelected]}>{tab.label}</Text>
             </Pressable>
           );
         })}
-      </View>
+      </View>}
 
       <View style={local.body} onLayout={event => setHeight(Math.floor(event.nativeEvent.layout.height))}>
         {feed.isPending ? (
@@ -250,7 +252,6 @@ export function FeedScreen({ tripId, initialScope }: { tripId: number; initialSc
             renderOverlay={(item, position) => (
               <Reactions
                 item={item}
-                onReact={value => react.mutate({ item, value: nextReaction(item.my_reaction, value) })}
                 onPrevious={position > 0 ? () => goTo(position - 1) : undefined}
                 onNext={position < items.length - 1 ? () => goTo(position + 1) : undefined}
               />
@@ -260,6 +261,7 @@ export function FeedScreen({ tripId, initialScope }: { tripId: number; initialSc
                 item={item}
                 tripId={tripId}
                 busy={busy?.id === item.id ? busy.action : null}
+                onReact={value => react.mutate({ item, value: nextReaction(item.my_reaction, value) })}
                 onPrice={() => setPriceFor(item)}
                 onPoll={() => makePoll(item)}
                 onItinerary={() => toItinerary(item)}
@@ -335,20 +337,12 @@ function RoundButton({ label, accessibilityLabel, active, onPress }: {
 }
 
 /** 👍/👎 on the right edge of the clip, TikTok-style, with the group's totals (never who). */
-function Reactions({ item, onReact, onPrevious, onNext }: {
-  item: FeedItem; onReact: (value: 1 | -1) => void; onPrevious?: () => void; onNext?: () => void;
+function Reactions({ onPrevious, onNext }: {
+  item: FeedItem; onPrevious?: () => void; onNext?: () => void;
 }) {
   return (
     <View pointerEvents="box-none" style={local.overlay}>
       <RoundButton label="↑" accessibilityLabel="Previous clip" onPress={onPrevious} />
-      <View style={local.reaction}>
-        <RoundButton label="👍" accessibilityLabel={`Like, ${item.likes}`} active={item.my_reaction === 1} onPress={() => onReact(1)} />
-        <Text style={local.count}>{item.likes}</Text>
-      </View>
-      <View style={local.reaction}>
-        <RoundButton label="👎" accessibilityLabel={`Dislike, ${item.dislikes}`} active={item.my_reaction === -1} onPress={() => onReact(-1)} />
-        <Text style={local.count}>{item.dislikes}</Text>
-      </View>
       <RoundButton label="↓" accessibilityLabel="Next clip" onPress={onNext} />
     </View>
   );
@@ -368,10 +362,11 @@ function Pill({ title, onPress, busy, primary }: { title: string; onPress: () =>
   );
 }
 
-function ClipInfo({ item, tripId, busy, onPrice, onPoll, onItinerary, onConfirm, onCorrect }: {
+function ClipInfo({ item, tripId, busy, onReact, onPrice, onPoll, onItinerary, onConfirm, onCorrect }: {
   item: FeedItem;
   tripId: number;
   busy: 'poll' | 'itinerary' | 'confirm' | null;
+  onReact: (value: 1 | -1) => void;
   onPrice: () => void;
   onPoll: () => void;
   onItinerary: () => void;
@@ -388,11 +383,16 @@ function ClipInfo({ item, tripId, busy, onPrice, onPoll, onItinerary, onConfirm,
     <View style={local.info}>
       {(item.place_name || category || price) && (
         <View style={local.titleRow}>
-          {item.place_name ? <Text style={local.place} numberOfLines={1}>{item.place_name}</Text> : null}
           {category && <Text style={local.chip}>{category}</Text>}
-          {price && <Text style={local.chip}>{price}</Text>}
+          {price && <Text style={[local.chip, {backgroundColor: colors.lavender}]}>{price}</Text>}
+          {item.confidence != null && <View style={local.extracted}><Image source={require('../../../assets/weevo/spark.png')} style={{width: 13,height: 13}} /><Text style={local.extractedText}>AI extracted</Text></View>}
         </View>
       )}
+      {item.place_name && <Text style={local.place} numberOfLines={2}>{item.place_name}</Text>}
+      <View style={local.actions}>
+        <Pill title={`👍  ${item.likes}`} primary={item.my_reaction === 1} onPress={() => onReact(1)} />
+        <Pill title={`👎  ${item.dislikes}`} primary={item.my_reaction === -1} onPress={() => onReact(-1)} />
+      </View>
       {meta ? <Text style={local.meta} numberOfLines={1}>{meta}</Text> : null}
       {own && item.caption ? <Text style={local.caption} numberOfLines={1}>"{item.caption}"</Text> : null}
       {needsConfirmation(item, tripId) && (
@@ -405,9 +405,10 @@ function ClipInfo({ item, tripId, busy, onPrice, onPoll, onItinerary, onConfirm,
         </View>
       )}
       <View style={local.actions}>
+        <Pill title="Add to itinerary" primary busy={busy === 'itinerary'} onPress={onItinerary} />
         {item.price_estimate != null && <Pill title="How much?" onPress={onPrice} />}
         <Pill title="Make it a vote" busy={busy === 'poll'} onPress={onPoll} />
-        <Pill title="Add to itinerary" busy={busy === 'itinerary'} onPress={onItinerary} />
+
       </View>
     </View>
   );
@@ -434,7 +435,7 @@ function PriceSheet({ item, tripId, onClose }: { item: FeedItem; tripId: number;
     <Sheet title="How much?" onClose={onClose}>
       {item.place_name ? <Muted>{item.place_name}</Muted> : null}
       {priceLabel(item.price_estimate) && <Text style={local.price}>{priceLabel(item.price_estimate)}</Text>}
-      {confidenceLabel(item.confidence) && <Text style={local.meta}>{confidenceLabel(item.confidence)}</Text>}
+      {confidenceLabel(item.confidence) && <Text style={local.label}>{confidenceLabel(item.confidence)}</Text>}
       <View style={local.divider} />
       <Text style={local.label}>Group budget</Text>
       {budget.isPending ? <Muted>Loading…</Muted> : budget.isError ? <ErrorText>{errorMessage(budget.error)}</ErrorText> : range ? (
@@ -471,7 +472,7 @@ function CorrectSheet({ item, saving, error, onSave, onClose }: {
         value={place}
         onChangeText={setPlace}
         placeholder="e.g. Spittelberg"
-        placeholderTextColor="#8A9A90"
+        placeholderTextColor={colors.muted}
         maxLength={160}
         returnKeyType="done"
         onSubmitEditing={() => trimmed && onSave(trimmed)}
@@ -487,13 +488,13 @@ function CorrectSheet({ item, saving, error, onSave, onClose }: {
 }
 
 const local = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.paper },
+  screen: { flex: 1, backgroundColor: colors.screen },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingTop: 4, gap: 4 },
   back: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  backText: { color: colors.ink, fontSize: 26 },
-  headerText: { flex: 1 },
-  heading: { color: colors.ink, fontSize: 26, fontFamily: fonts.heading, fontWeight: 'bold' },
-  subheading: { color: colors.muted, fontSize: 14, fontVariant: ['tabular-nums'] },
+  backText: { color: colors.paper, fontSize: 26 },
+  headerText: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingRight: 20 },
+  heading: { backgroundColor: colors.paper, borderRadius: 18, overflow: 'hidden', paddingHorizontal: 14, paddingVertical: 6, color: colors.ink, fontSize: 14, fontFamily: fonts.heading, fontWeight: 'bold' },
+  subheading: { color: colors.paper, fontSize: 14, fontVariant: ['tabular-nums'] },
   tabs: { flexDirection: 'row', marginHorizontal: 12, marginVertical: 8, backgroundColor: colors.notice, borderRadius: 26, padding: 4 },
   tab: { flex: 1, minHeight: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   tabSelected: { backgroundColor: colors.ink },
@@ -505,7 +506,7 @@ const local = StyleSheet.create({
   newClips: { backgroundColor: colors.ink, borderRadius: 22, paddingHorizontal: 18, minHeight: 48, justifyContent: 'center' },
   newClipsText: { color: colors.accent, fontWeight: '700', fontSize: 15 },
   body: { flex: 1 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 28 },
+  center: { backgroundColor: colors.paper, margin: 20, borderRadius: 24, flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 28 },
   emptyTitle: { color: colors.ink, fontSize: 20, fontWeight: '700', textAlign: 'center', fontFamily: fonts.heading },
   overlay: { position: 'absolute', right: 8, bottom: 12, alignItems: 'center', gap: 8 },
   reaction: { alignItems: 'center' },
@@ -517,18 +518,20 @@ const local = StyleSheet.create({
   count: { color: 'white', fontWeight: '700', fontSize: 13, fontVariant: ['tabular-nums'], textShadowColor: '#000A', textShadowRadius: 3 },
   pressed: { opacity: 0.7 },
   info: { paddingTop: 10, paddingHorizontal: 4, gap: 4 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  place: { flexShrink: 1, color: colors.ink, fontSize: 20, fontWeight: '700', fontFamily: fonts.heading },
-  chip: { color: colors.ink, backgroundColor: colors.accent, borderRadius: 10, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 2, fontSize: 12, fontWeight: '700' },
-  meta: { color: colors.muted, fontSize: 13 },
-  caption: { color: colors.ink, fontSize: 14, fontStyle: 'italic' },
+  extracted: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 16, backgroundColor: colors.paper },
+  extractedText: { fontSize: 12, color: colors.ink },
+  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  place: { flexShrink: 1, color: colors.paper, fontSize: 20, fontWeight: '700', fontFamily: fonts.heading },
+  chip: { color: colors.ink, backgroundColor: colors.peach, borderRadius: 10, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 2, fontSize: 12, fontWeight: '700' },
+  meta: { color: colors.lavender, fontSize: 13 },
+  caption: { color: colors.paper, fontSize: 14, fontStyle: 'italic' },
   confirm: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.notice, borderRadius: 14, padding: 6, paddingLeft: 10 },
   confirmText: { flex: 1, color: colors.ink, fontSize: 14 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
   pill: { minHeight: 48, paddingHorizontal: 14, borderRadius: 24, borderWidth: 1.5, borderColor: colors.ink, justifyContent: 'center', backgroundColor: colors.card },
-  pillPrimary: { backgroundColor: colors.ink },
+  pillPrimary: { backgroundColor: colors.accent },
   pillText: { color: colors.ink, fontWeight: '700', fontSize: 14 },
-  pillTextPrimary: { color: colors.paper },
+  pillTextPrimary: { color: colors.ink },
   scrim: { flex: 1, backgroundColor: '#0E1A1688' },
   sheet: { backgroundColor: colors.paper, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 32, gap: 8 },
   sheetTitle: { color: colors.ink, fontSize: 24, fontWeight: 'bold', fontFamily: fonts.heading },

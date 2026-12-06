@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Text } from '../../Typography';
+import { Pressable, StyleSheet } from 'react-native';
 import { colors } from '../../theme';
 
 /** A tappable pill: a choice (selected or not) or a shortcut to another screen. */
@@ -31,6 +32,7 @@ export function Chip({
 
 const styles = StyleSheet.create({
   chip: {
+    maxWidth: '100%',
     minHeight: 48,
     paddingHorizontal: 16,
     borderRadius: 24,

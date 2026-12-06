@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Text } from 'react-native';
+import { Text } from '../../Typography';
+import {  } from 'react-native';
 import { errorMessage } from '../../api';
 import { useSession } from '../../session';
 import { Button, Card, ErrorText, Field, Muted } from '../../ui';

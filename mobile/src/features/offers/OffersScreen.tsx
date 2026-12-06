@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Linking, RefreshControl, StyleSheet, Switch, Text, View } from 'react-native';
+import { Text } from '../../Typography';
+import { Linking, RefreshControl, StyleSheet, Switch, View } from 'react-native';
 import { errorMessage } from '../../api';
 import { useSession } from '../../session';
 import { colors } from '../../theme';

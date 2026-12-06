@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text } from '../../Typography';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { errorMessage } from '../../api';
 import { formatDateRange } from '../../dates';
 import { colors } from '../../theme';
@@ -22,8 +23,8 @@ export function InvitesSection() {
       {list.map(invite => {
         const busy = (accept.isPending && accept.variables === invite.id) || (decline.isPending && decline.variables === invite.id);
         return (
-          <Card key={invite.id}>
-            <Text style={local.invite}>{inviteTitle(invite.invited_by.name, invite.trip.name)}</Text>
+          <Card key={invite.id} tone="peach">
+            <Pressable accessibilityRole="button" accessibilityLabel="View trip invitation" onPress={() => router.push({pathname: '/join', params: {inviteId: String(invite.id)}})}><Text style={local.invite}>{inviteTitle(invite.invited_by.name, invite.trip.name)}</Text></Pressable>
             <Muted>
               {invite.trip.destination} · {formatDateRange(invite.trip.start_date, invite.trip.end_date)}
             </Muted>

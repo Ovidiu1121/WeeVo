@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Text } from '../../Typography';
+import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { endpoints } from '../../api';
 import { useSession } from '../../session';
 import { colors } from '../../theme';
-import { Button, Card, ErrorText, Muted, Screen } from '../../ui';
+import { Badge, Button, Card, Heading, ErrorText, Muted, Screen } from '../../ui';
 import { deleteExpense, expenseError, expensesKey, readExpenses, type Expense } from './api';
 import {
   balanceLabel,
@@ -28,10 +29,11 @@ export function ExpensesScreen({ tripId }: { tripId: number }) {
   const myRole = trip.data?.members.find(member => member.id === myId)?.role;
 
   return (
-    <Screen
+    <Screen full dock
       refreshControl={<RefreshControl refreshing={overview.isRefetching} onRefresh={() => void overview.refetch()} />}
     >
-      <Stack.Screen options={{ title: 'Expenses' }} />
+      <Stack.Screen options={{ headerShown: false }} />
+      <View style={styles.row}><View><Heading>Expenses</Heading>{data && <Muted>Total trip: {formatMoney(data.total_ron)}</Muted>}</View>{trip.data && <Badge tone="peach">{trip.data.member_count} friends</Badge>}</View>
       {overview.isPending && <Muted>Loading…</Muted>}
       {overview.isError && (
         <>
@@ -41,31 +43,42 @@ export function ExpensesScreen({ tripId }: { tripId: number }) {
       )}
       {data && (
         <>
-          <View style={styles.summary}>
-            <Text style={[styles.position, toCents(data.my_net_ron) < 0 && styles.owe]}>{positionLabel(data.my_net_ron)}</Text>
-            <Muted>Group total spent: {formatMoney(data.total_ron)}</Muted>
-          </View>
-          <Button title="Add an expense" onPress={() => router.push(`/trip/${tripId}/expenses/new`)} />
-
           {data.expenses.length > 0 && (
-            <Card>
+            <Card tone="lavender">
               <Text accessibilityRole="header" style={styles.title}>Who owes whom</Text>
               {data.settlements.length === 0 ? (
                 <Muted>Everyone is settled up. Nobody owes anything.</Muted>
               ) : (
                 myTransfersFirst(data.settlements, myId).map(transfer => {
-                  const mine = transfer.from.id === myId || transfer.to.id === myId;
                   return (
-                    <Text key={`${transfer.from.id}-${transfer.to.id}`} style={[styles.transfer, mine && styles.mine]}>
-                      {transferLabel(transfer, myId)}
-                    </Text>
+                    <View key={`${transfer.from.id}-${transfer.to.id}`} accessible accessibilityLabel={transferLabel(transfer,myId)} style={styles.transferRow}>
+                      <Text style={styles.name}>{transfer.from.id === myId ? 'You' : transfer.from.name}  →  {transfer.to.id === myId ? 'You' : transfer.to.name}</Text>
+                      <Text style={styles.amount}>{formatMoney(transfer.amount_ron)}</Text>
+                    </View>
                   );
                 })
               )}
-              <Muted>Amounts are in lei; this settles everyone up with as few transfers as possible.</Muted>
+              <Button title="Add an expense" onPress={() => router.push(`/trip/${tripId}/expenses/new`)} />
             </Card>
           )}
 
+          <Text accessibilityRole="header" style={styles.section}>
+            {data.expenses.length === 0 ? 'No expenses yet' : 'Recent expenses'}
+          </Text>
+          {data.expenses.length === 0 && (
+            <Muted>Whoever pays for something for the group (a stay, tickets, a dinner) adds it here. The app works out who owes whom.</Muted>
+          )}
+          {data.expenses.map(expense => (
+            <ExpenseRow
+              key={expense.id}
+              expense={expense}
+              tripId={tripId}
+              myId={myId}
+              deletable={canDelete(expense.paid_by.id, myId, myRole)}
+            />
+          ))}
+          {!data.expenses.length && <Button title="Add an expense" onPress={() => router.push(`/trip/${tripId}/expenses/new`)} />}
+          <Muted>{positionLabel(data.my_net_ron)}</Muted>
           {data.expenses.length > 0 && (
             <Card>
               <Text accessibilityRole="header" style={styles.title}>Balances</Text>
@@ -82,21 +95,6 @@ export function ExpensesScreen({ tripId }: { tripId: number }) {
             </Card>
           )}
 
-          <Text accessibilityRole="header" style={styles.section}>
-            {data.expenses.length === 0 ? 'No expenses yet' : 'All expenses'}
-          </Text>
-          {data.expenses.length === 0 && (
-            <Muted>Whoever pays for something for the group (a stay, tickets, a dinner) adds it here. The app works out who owes whom.</Muted>
-          )}
-          {data.expenses.map(expense => (
-            <ExpenseRow
-              key={expense.id}
-              expense={expense}
-              tripId={tripId}
-              myId={myId}
-              deletable={canDelete(expense.paid_by.id, myId, myRole)}
-            />
-          ))}
         </>
       )}
     </Screen>
@@ -115,6 +113,7 @@ function ExpenseRow({
   deletable: boolean;
 }) {
   const client = useQueryClient();
+  const [expanded, setExpanded] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const remove = useMutation({
     mutationFn: () => deleteExpense(expense.id),
@@ -125,10 +124,12 @@ function ExpenseRow({
 
   return (
     <Card>
-      <View style={styles.row}>
+      <Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={() => setExpanded(!expanded)}><View style={styles.row}>
         <Text style={styles.description}>{expense.description}</Text>
         <Text style={styles.amount}>{formatMoney(expense.amount, expense.currency)}</Text>
       </View>
+      <Muted>Paid by {paidBy}</Muted></Pressable>
+      {expanded && <>
       {expense.currency === 'EUR' && <Muted>≈ {formatMoney(expense.amount_ron)}</Muted>}
       <Muted>
         Paid by {paidBy} · {splitLabel(expense.split_type, expense.shares.length)} · {expenseDate(expense.created_at)}
@@ -145,6 +146,7 @@ function ExpenseRow({
         ) : (
           <Button title="Delete" variant="secondary" onPress={() => setConfirming(true)} />
         ))}
+      </>}
     </Card>
   );
 }
@@ -155,8 +157,9 @@ const styles = StyleSheet.create({
   owe: { color: colors.danger },
   title: { color: colors.ink, fontSize: 17, fontWeight: '700' },
   section: { color: colors.ink, fontSize: 20, fontWeight: '700', marginTop: 8 },
-  transfer: { color: colors.ink, fontSize: 16, paddingVertical: 6 },
-  mine: { backgroundColor: colors.accent, borderRadius: 10, paddingHorizontal: 10, fontWeight: '700', overflow: 'hidden' },
+  transferRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, minHeight: 48, borderRadius: 18, backgroundColor: colors.card, paddingHorizontal: 15 },
+  transfer: { color: colors.ink, backgroundColor: colors.card, borderRadius: 18, overflow: 'hidden', padding: 14, fontSize: 16 },
+  mine: { backgroundColor: colors.card, borderRadius: 10, paddingHorizontal: 10, fontWeight: '700', overflow: 'hidden' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 },
   name: { color: colors.ink, fontSize: 16, flexShrink: 1 },
   description: { color: colors.ink, fontSize: 17, fontWeight: '700', flexShrink: 1 },

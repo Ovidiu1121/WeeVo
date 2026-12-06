@@ -1,21 +1,12 @@
 import { type ReactNode } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  type RefreshControlProps,
-  type TextInputProps,
-} from 'react-native';
+import { Text } from './Typography';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, TextInput, View, type RefreshControlProps, type TextInputProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, fonts } from './theme';
+import { colors, fonts, layout } from './theme';
 
-export function Screen({ children, refreshControl }: { children: ReactNode; refreshControl?: React.ReactElement<RefreshControlProps> }) {
+export function Screen({ children, refreshControl, full = false, dock = false }: { children: ReactNode; full?: boolean; dock?: boolean; refreshControl?: React.ReactElement<RefreshControlProps> }) {
   return (
-    <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.screen}>
+    <SafeAreaView edges={{ top: full ? 'additive' : 'off', bottom: dock ? 'off' : 'additive', left: 'additive', right: 'additive' }} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={refreshControl}>
         {children}
       </ScrollView>
@@ -31,8 +22,8 @@ export function Muted({ children }: { children: ReactNode }) {
   return <Text style={styles.muted}>{children}</Text>;
 }
 
-export function Card({ children }: { children: ReactNode }) {
-  return <View style={styles.card}>{children}</View>;
+export function Card({ children, tone = 'card' }: { children: ReactNode; tone?: 'card' | 'lavender' | 'peach' | 'notice' | 'blush' }) {
+  return <View style={[styles.card, { backgroundColor: colors[tone], borderColor: tone === 'card' || tone === 'blush' ? colors.rule : colors[tone] }]}>{tone === 'peach' && <Image accessible={false} pointerEvents="none" source={require('../assets/weevo/wave.png')} style={{ position: 'absolute', top: 0, right: 0, width: 96, height: 25 }} />}{children}</View>;
 }
 
 export function Notice({ children }: { children: ReactNode }) {
@@ -79,7 +70,7 @@ export function Field({ label, ...input }: TextInputProps & { label: string }) {
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput accessibilityLabel={label} placeholderTextColor="#8A9A90" style={styles.input} {...input} />
+      <TextInput accessibilityLabel={label} placeholderTextColor={colors.muted} style={styles.input} {...input} />
     </View>
   );
 }
@@ -98,14 +89,14 @@ export function PickerField({ label, value, onPress }: { label: string; value: s
 
 export const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
-  content: { padding: 20, gap: 16 },
+  content: { flexGrow: 1, padding: layout.gutter, gap: layout.gap, width: '100%', maxWidth: layout.maxWidth, alignSelf: 'center' },
   heading: { color: colors.ink, fontSize: 28, fontFamily: fonts.heading, fontWeight: 'bold' },
-  muted: { color: colors.muted, fontSize: 15, lineHeight: 21 },
-  card: { backgroundColor: colors.card, borderColor: colors.rule, borderWidth: 1, borderRadius: 16, padding: 16, gap: 8 },
-  notice: { color: colors.ink, backgroundColor: colors.notice, borderRadius: 12, padding: 12, fontSize: 15 },
-  error: { color: colors.danger, fontSize: 15, lineHeight: 21 },
+  muted: { color: colors.muted, fontSize: 14, lineHeight: 20 },
+  card: { overflow: 'hidden', backgroundColor: colors.card, borderColor: colors.rule, borderWidth: 1, borderRadius: layout.radius, padding: 18, gap: 8 },
+  notice: { color: colors.ink, backgroundColor: colors.notice, borderRadius: 20, padding: 12, fontSize: 15 },
+  error: { color: colors.danger, fontSize: 14, lineHeight: 20 },
   button: {
-    backgroundColor: colors.ink,
+    backgroundColor: colors.accent,
     borderRadius: 28,
     minHeight: 52,
     paddingHorizontal: 20,
@@ -115,15 +106,16 @@ export const styles = StyleSheet.create({
   secondary: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.ink },
   inactive: { opacity: 0.45 },
   pressed: { opacity: 0.8 },
-  buttonText: { color: colors.paper, fontSize: 16, fontWeight: '700' },
+  buttonText: { color: colors.ink, fontSize: 16, fontWeight: '700' },
   secondaryText: { color: colors.ink },
   field: { gap: 6 },
   label: { color: colors.ink, fontSize: 14, fontWeight: '600' },
   input: {
+    fontFamily: fonts.body,
     backgroundColor: colors.card,
     borderColor: colors.rule,
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 20,
     minHeight: 52,
     paddingHorizontal: 14,
     justifyContent: 'center',
@@ -132,3 +124,18 @@ export const styles = StyleSheet.create({
   },
   inputText: { color: colors.ink, fontSize: 16 },
 });
+
+export function Brand() {
+  return <View accessible accessibilityLabel="WeeVo" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+    <Image source={require('../assets/weevo/logo.png')} resizeMode="contain" style={{ width: 68, height: 45 }} />
+    <Text style={{ color: colors.ink, fontWeight: '700', fontSize: 20 }}>WeeVo</Text>
+  </View>;
+}
+
+export function Badge({ children, tone = 'notice', lock = false }: { children: ReactNode; lock?: boolean; tone?: 'notice' | 'lavender' | 'peach' | 'card' }) {
+  return <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%',
+    backgroundColor: colors[tone], borderRadius: layout.pill, paddingHorizontal: 12, paddingVertical: 4 }}>
+    {lock && <Image source={require('../assets/weevo/lock.png')} resizeMode="contain" style={{width: 12,height: 14}} />}
+    <Text style={{flexShrink: 1,color: colors.ink,fontSize: 12,fontWeight: '600'}}>{children}</Text>
+  </View>;
+}

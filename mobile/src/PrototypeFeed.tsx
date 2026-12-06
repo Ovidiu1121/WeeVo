@@ -3,20 +3,10 @@
 // The WebView never receives touches (pointerEvents="none"), so vertical drags always go to the list,
 // and play/pause goes to the player through postMessage. Each page has room for our own buttons.
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  AppState,
-  FlatList,
-  Linking,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type ListViewToken,
-} from 'react-native';
+import { Text } from './Typography';
+import { ActivityIndicator, Alert, AppState, FlatList, Linking, Pressable, StyleSheet, View, type ListViewToken } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { colors } from './theme';
+import { colors, fonts } from './theme';
 
 /** What the pager needs to show a clip. */
 export type PagerClip = {
@@ -325,14 +315,14 @@ const styles = StyleSheet.create({
   player: { flex: 1, backgroundColor: colors.screen },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
   poster: { paddingHorizontal: 28, gap: 8 },
-  posterTitle: { color: 'white', fontSize: 22, fontWeight: '700', textAlign: 'center', fontFamily: 'serif' },
+  posterTitle: { color: 'white', fontSize: 22, fontWeight: '700', textAlign: 'center', fontFamily: fonts.heading },
   posterSubtitle: { color: colors.accent, fontSize: 14 },
   errorTitle: { color: 'white', fontSize: 17, fontWeight: '600', textAlign: 'center', marginHorizontal: 12 },
-  errorHint: { color: '#C9D3CB', fontSize: 14, textAlign: 'center', marginHorizontal: 24 },
+  errorHint: { color: colors.lavender, fontSize: 14, textAlign: 'center', marginHorizontal: 24 },
   errorActions: { flexDirection: 'row', gap: 10, flexWrap: 'wrap', justifyContent: 'center' },
   retry: { backgroundColor: colors.accent, borderRadius: 24, paddingHorizontal: 20, minHeight: 48, justifyContent: 'center' },
   retryText: { color: colors.ink, fontWeight: '700' },
   retryOutline: { borderColor: colors.accent, borderWidth: 1.5, borderRadius: 24, paddingHorizontal: 18, minHeight: 48, justifyContent: 'center' },
   retryOutlineText: { color: colors.accent, fontWeight: '700' },
-  playButton: { color: 'white', backgroundColor: '#162B24CC', borderRadius: 30, overflow: 'hidden', fontSize: 24, padding: 14 },
+  playButton: { color: 'white', backgroundColor: colors.ink, borderRadius: 30, overflow: 'hidden', fontSize: 24, padding: 14 },
 });

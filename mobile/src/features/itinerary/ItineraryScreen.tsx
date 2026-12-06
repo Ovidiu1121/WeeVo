@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Linking, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Text } from '../../Typography';
+import { Alert, Image, Linking, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { formatDateRange } from '../../dates';
 import { endpoints, errorMessage } from '../../api';
 import { colors, fonts } from '../../theme';
-import { Button, Card, ErrorText, Field, Muted, Screen } from '../../ui';
+import { Badge, Button, Card, ErrorText, Heading, Field, Muted, Screen } from '../../ui';
 import { formatLei, parseLei } from '../budget/budgetText';
 import { useRefetchOnFocus } from '../chat/useRefetchOnFocus';
 import { addItem, deleteItem, itineraryKey, readItinerary, updateItem } from './api';
@@ -17,12 +19,16 @@ export function ItineraryScreen({ tripId }: { tripId: number }) {
   useRefetchOnFocus(plan.refetch);
   const [adding, setAdding] = useState(false);
 
+  const [pickedDay, pickDay] = useState<string | null>(null);
   const destination = trip.data?.destination ?? '';
   const days = plan.data?.days.map(day => day.day) ?? [];
 
+  const active = days.find(day => day === pickedDay) ?? days[0];
+  const selected = plan.data?.days.find(day => day.day === active);
   return (
-    <Screen refreshControl={<RefreshControl refreshing={plan.isRefetching} onRefresh={() => void plan.refetch()} />}>
-      <Stack.Screen options={{ title: 'Itinerary' }} />
+    <Screen full dock refreshControl={<RefreshControl refreshing={plan.isRefetching} onRefresh={() => void plan.refetch()} />}>
+      <Stack.Screen options={{headerShown: false}} />
+      <View style={local.row}><View style={{flex:1}}><Heading>{destination ? destination + ' ' : ''}Itinerary</Heading>{trip.data && <Muted>{formatDateRange(trip.data.start_date, trip.data.end_date)}</Muted>}</View><Badge tone="lavender">{days.length} days</Badge></View>
       {plan.isPending && <Muted>Loading the itinerary…</Muted>}
       {plan.isError && !plan.data && (
         <>
@@ -32,18 +38,17 @@ export function ItineraryScreen({ tripId }: { tripId: number }) {
       )}
       {plan.data && (
         <>
-          {adding ? (
-            <AddForm tripId={tripId} days={days} onClose={() => setAdding(false)} />
-          ) : (
-            <Button title="Add by hand" onPress={() => setAdding(true)} />
-          )}
-          {plan.data.days.map(day => (
-            <Section key={day.day} title={dayHeading(day.day)} empty="Nothing scheduled for this day.">
-              {sortItems(day.items).map(item => (
-                <ItemRow key={item.id} item={item} days={days} destination={destination} />
-              ))}
-            </Section>
-          ))}
+          <View style={local.tags}>{days.map(day => <Pressable key={day} accessibilityRole="tab" accessibilityState={{selected: active === day}} onPress={() => pickDay(day)} style={[local.day, active === day && {backgroundColor: colors.ink}]}>
+            <Text style={{color: active === day ? colors.paper : colors.ink}}>{new Date(day + 'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric'})}</Text></Pressable>)}</View>
+          {selected && <>
+            {!!destination && <Pressable accessibilityRole="button" accessibilityLabel={`Open ${destination} in Maps`} onPress={() => void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(destination)}`)} style={local.map}>
+              {/^(vienna|wien|viena)$/i.test(destination.trim()) && <Image accessibilityLabel="Illustration of central Vienna" source={require('../../../assets/weevo/map.png')} style={{width:'100%',height:128}} />}
+              <Text style={{padding:14,color:colors.ink}}>{destination} · {selected.items.length} stops   ↗</Text>
+            </Pressable>}
+            <Section title="" empty="Nothing scheduled for this day.">{sortItems(selected.items).map(item =>
+              <ItemRow key={item.id} item={item} days={days} destination={destination} />)}</Section>
+          </>}
+          {adding ? <AddForm tripId={tripId} days={days} onClose={() => setAdding(false)} /> : <Button title="Add by hand" variant="secondary" onPress={() => setAdding(true)} />}
           <Section title="To schedule" empty="Nothing to schedule. Poll winners and things you add from the feed show up here.">
             {plan.data.unscheduled.map(item => (
               <ItemRow key={item.id} item={item} days={days} destination={destination} />
@@ -58,7 +63,7 @@ export function ItineraryScreen({ tripId }: { tripId: number }) {
 function Section({ title, empty, children }: { title: string; empty: string; children: React.ReactNode[] }) {
   return (
     <View style={local.section}>
-      <Text accessibilityRole="header" style={local.sectionTitle}>{title}</Text>
+      {!!title && <Text accessibilityRole="header" style={local.sectionTitle}>{title}</Text>}
       {children.length > 0 ? children : <Muted>{empty}</Muted>}
     </View>
   );
@@ -70,6 +75,7 @@ function useInvalidatePlan(tripId: number) {
 }
 
 function ItemRow({ item, days, destination }: { item: PlanItem; days: string[]; destination: string }) {
+  const [expanded, setExpanded] = useState(false);
   const [moving, setMoving] = useState(false);
   const invalidate = useInvalidatePlan(item.trip_id);
   const remove = useMutation({ mutationFn: () => deleteItem(item.id), onSuccess: invalidate });
@@ -83,22 +89,13 @@ function ItemRow({ item, days, destination }: { item: PlanItem; days: string[]; 
 
   return (
     <Card>
-      <View style={local.itemHead}>
-        {item.start_time && <Text style={local.time}>{item.start_time}</Text>}
-        <View style={local.itemBody}>
-          <Text style={local.itemTitle}>{item.title}</Text>
-          {item.place_name && item.place_name !== item.title && <Text style={local.place}>{item.place_name}</Text>}
-          <View style={local.tags}>
-            <Text style={local.badge}>{sourceLabel(item.source)}</Text>
-            {item.cost_estimate !== null && (
-              <Text style={local.cost} accessibilityLabel={`Estimated cost ${formatLei(item.cost_estimate)}`}>
-                ~{formatLei(item.cost_estimate)}
-              </Text>
-            )}
-          </View>
-        </View>
-      </View>
-      {moving ? (
+      <Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={() => setExpanded(!expanded)} style={{gap: 8}}>
+        <View style={local.row}><Muted>{item.start_time ?? 'To schedule'}</Muted><Badge tone={item.source === 'feed' ? 'peach' : 'lavender'}>{sourceLabel(item.source)}</Badge></View>
+        <Text style={local.itemTitle}>{item.title}</Text>
+        {item.place_name && item.place_name !== item.title && <Muted>{item.place_name}</Muted>}
+        {item.cost_estimate !== null && <Muted>Est. {formatLei(item.cost_estimate)}</Muted>}
+      </Pressable>
+      {expanded && (moving ? (
         <MoveEditor item={item} days={days} onClose={() => setMoving(false)} />
       ) : (
         <View style={local.actions}>
@@ -106,7 +103,7 @@ function ItemRow({ item, days, destination }: { item: PlanItem; days: string[]; 
           <SmallButton title="Move" onPress={() => setMoving(true)} />
           <SmallButton title="Delete" danger busy={remove.isPending} onPress={confirmDelete} />
         </View>
-      )}
+      ))}
       {remove.isError && <ErrorText>{errorMessage(remove.error)}</ErrorText>}
     </Card>
   );
@@ -203,6 +200,9 @@ function SmallButton({ title, onPress, danger = false, busy = false }: { title: 
 }
 
 const local = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  day: { borderRadius: 22, paddingHorizontal: 16, minHeight: 40, justifyContent: 'center', backgroundColor: colors.notice },
+  map: { borderRadius: 24, borderWidth: 1, borderColor: colors.rule, overflow: 'hidden', backgroundColor: colors.card },
   section: { gap: 8 },
   sectionTitle: { color: colors.ink, fontSize: 20, fontFamily: fonts.heading, fontWeight: 'bold', marginTop: 4 },
   itemHead: { flexDirection: 'row', gap: 12 },

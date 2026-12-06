@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Linking, Text } from 'react-native';
+import { Text } from '../../Typography';
+import { Linking } from 'react-native';
 import { errorMessage, type InviteResult, type TripDetail } from '../../api';
 import { colors } from '../../theme';
 import { Button, Card, ErrorText, Field, Muted, Notice } from '../../ui';

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { StyleSheet, Text } from 'react-native';
+import { Text } from '../../Typography';
+import { StyleSheet } from 'react-native';
 import { errorMessage, type TripDetail } from '../../api';
 import { useSession } from '../../session';
 import { colors } from '../../theme';

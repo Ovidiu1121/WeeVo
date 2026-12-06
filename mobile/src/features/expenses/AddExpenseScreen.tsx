@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { Keyboard, StyleSheet, Text, View } from 'react-native';
+import { Text } from '../../Typography';
+import { Keyboard, StyleSheet, View } from 'react-native';
 import { endpoints, errorMessage, type Member } from '../../api';
 import { useSession } from '../../session';
 import { colors } from '../../theme';

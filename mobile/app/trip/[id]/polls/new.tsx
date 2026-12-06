@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Text } from '../../../../src/Typography';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { endpoints, errorMessage } from '../../../../src/api';
 import { Chip, ChipGroup, SwitchRow } from '../../../../src/features/polls/components';
 import { useCreatePoll } from '../../../../src/features/polls/hooks';
