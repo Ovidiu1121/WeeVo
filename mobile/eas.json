@@ -17,6 +17,11 @@
       "environment": "preview",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "APP_VARIANT": "preview",
+        "EXPO_PUBLIC_API_URL": "https://disagree-unsigned-idly.ngrok-free.dev",
+        "EXPO_PUBLIC_DEMO_TODAY": "2026-12-18"
       }
     }
   }

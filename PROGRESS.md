@@ -268,7 +268,7 @@ Install the APK: open the link/QR code `eas build` prints on the phone (allow "i
 npm start              # the dev client on the phone connects to Metro (adb reverse tcp:8081 tcp:8081 over USB)
 ```
 
-The development build reads `mobile/.env` through Metro, like Expo Go. A stand-alone APK that needs no Metro: `npx eas-cli env:create --environment preview --name EXPO_PUBLIC_API_URL --value https://<your ngrok domain> --visibility plaintext`, then `npx eas-cli build -p android --profile preview` (`.env` files are gitignored, so EAS never sees them).
+The development build reads `mobile/.env` through Metro, like Expo Go. A stand-alone APK that needs no Metro (the demo build): from `mobile/`, `npx eas-cli build -p android --profile preview`. The `preview` profile in `eas.json` bakes in `EXPO_PUBLIC_API_URL=https://disagree-unsigned-idly.ngrok-free.dev` and `EXPO_PUBLIC_DEMO_TODAY`, and sets `APP_VARIANT=preview`, which `app.config.js` turns into its own Android package (`ro.polihack.grouptrip.prototype.preview`, "Group Trip (preview)"): it installs next to the development build. It has no dev menu or gear button. It needs Venci's laptop running the backend + ngrok. (`.env` files are gitignored, so EAS never sees them.)
 
 What the own build adds over Expo Go: the TikTok share target, one-tap `grouptrip://` invite links, and real push for poll reminders. In Expo Go none of the push code runs; reminders still arrive over the live connection.
 
