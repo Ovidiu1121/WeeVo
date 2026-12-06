@@ -12,3 +12,4 @@ mobile/ios/
 __pycache__/
 .pytest_cache/
 backend/.demo_sessions.json
+design-references/
