@@ -1,8 +1,10 @@
 """The chat AI assistant (brief §16.2): it reads a new chat message and, when someone proposes a plan,
 posts a card that offers to start a poll.
 
-Flow: a cheap rule gate picks the candidate messages; the LLM (6 s budget) judges those; without the LLM, or
-when it fails, the rules build the question from the words after the verb. The assistant's message is a
+Flow: a cheap gate picks the candidate messages (an English proposal pattern, or, when the LLM is on, any
+question or message with a suggestion word, in any language); the LLM (12 s budget) judges those; without the
+LLM, or when it fails, only the English patterns work and the rules build the question from the words after
+the verb. The assistant's message is a
 `messages` row with kind "assistant", no user and a payload with the proposed poll. Privacy: the LLM gets only
 the message text and the trip's destination.
 """
@@ -22,7 +24,7 @@ from .models import Message, Poll, Trip
 log = logging.getLogger(__name__)
 
 MIN_CONFIDENCE = 0.6
-LLM_TIMEOUT_MS = 6_000
+LLM_TIMEOUT_MS = 12_000  # runs after the message is sent: nobody waits on it
 DEFAULT_OPTIONS = ["Yes", "No"]
 MAX_QUESTION = 200
 MAX_PLACE_WORDS = 10
@@ -85,9 +87,27 @@ def rule_question(text: str) -> str | None:
     return f"{_VERBS[verb]} {rest}?"
 
 
-def is_candidate(text: str) -> bool:
-    """The cheap gate: only messages that pass reach the LLM."""
-    return rule_question(text) is not None
+# Words that hint at a suggestion even without a question mark ("I saw a nice activity, ice skating ...").
+_SUGGESTION_HINT = re.compile(
+    r"\b(?:wanna|want|let'?s|lets|should|could|shall|how\s+about|what\s+about|think|idea|suggest\w*|"
+    r"recommend\w*|maybe|go|visit|try|book|join|up\s+for)\b",
+    re.IGNORECASE,
+)
+MAX_LLM_WORDS = 80
+
+
+def is_candidate(text: str, *, llm_on: bool) -> bool:
+    """The cheap gate: only messages that pass reach the LLM. With the LLM on, any question or message with a
+    suggestion word passes (in any language: "vreti la Disneyland?"); with it off, only the English patterns."""
+    if rule_question(text) is not None:
+        return True
+    if not llm_on:
+        return False
+    cleaned = " ".join(_URL.sub(" ", text).split())
+    words = len(cleaned.split())
+    if words < 2 or words > MAX_LLM_WORDS:
+        return False
+    return "?" in cleaned or _SUGGESTION_HINT.search(cleaned) is not None
 
 
 # --- LLM ------------------------------------------------------------------------------------------------------
@@ -103,7 +123,11 @@ class LlmProposal(BaseModel):
 
 SYSTEM = (
     "You watch a group chat of friends planning a trip. Decide whether the message proposes a plan or activity "
-    "that the group could vote on (go somewhere, visit, eat, book, try something). Questions about the weather, "
+    "that the group could vote on (go somewhere, visit, eat, book, try something), in any language and however "
+    "it is phrased (\"I saw ice skating at the palace, what do you think?\" is a proposal). A question that offers "
+    "choices is a proposal too, and its options are those choices (\"the hotel for 100, 200 or 300 lei?\" -> "
+    "\"Which hotel?\" with options 100 lei, 200 lei, 300 lei). "
+    "Questions about the weather, "
     "statements about the past, small talk and personal plans are not proposals. "
     "Answer with JSON only: is_proposal (boolean), poll_question (a short yes/no poll question in English, "
     'like "Going to the Albertina museum?", empty when not a proposal), place_name (the place or activity, or '
@@ -137,9 +161,10 @@ async def propose(settings, text: str, destination: str) -> tuple[str, list[str]
     """(question, options) for a message that proposes a plan, or None. The LLM decides when it answers;
     otherwise the rules do."""
     fallback = rule_question(text)
-    if fallback is None:
+    llm_on = llm_configured(settings)
+    if not is_candidate(text, llm_on=llm_on):
         return None
-    if llm_configured(settings):
+    if llm_on:
         answer = await generate_json(
             settings, _prompt(text, destination), LlmProposal, system=SYSTEM, timeout_ms=LLM_TIMEOUT_MS
         )
@@ -149,14 +174,19 @@ async def propose(settings, text: str, destination: str) -> tuple[str, list[str]
             question = _clean_question(answer.poll_question)
             if question is not None:
                 return question, _clean_options(answer.options)
+    if fallback is None:
+        return None  # only the LLM could judge this one, and it didn't answer
     return _clean_question(fallback), list(DEFAULT_OPTIONS)
 
 
 # --- Posting --------------------------------------------------------------------------------------------------
 
 
-def proposal_text(question: str) -> str:
-    return f'Sounds like something to vote on. Start a poll: "{question}"'
+def proposal_text(question: str, options: list[str] | None = None) -> str:
+    text = f'Sounds like something to vote on. Start a poll: "{question}"'
+    if options and [o.casefold() for o in options] != [o.casefold() for o in DEFAULT_OPTIONS]:
+        text += f" ({' / '.join(options)})"
+    return text
 
 
 async def already_asked(session: AsyncSession, trip_id: int, question: str) -> bool:
@@ -175,11 +205,17 @@ async def already_asked(session: AsyncSession, trip_id: int, question: str) -> b
     return any(str((p or {}).get("question", "")).casefold() == key for p in payloads)
 
 
+async def _thinking(app: FastAPI, trip_id: int, message_id: int, on: bool) -> None:
+    await app.state.hub.broadcast(
+        trip_id, {"type": "assistant_thinking", "trip_id": trip_id, "message_id": message_id, "thinking": on}
+    )
+
+
 async def react_to_message(app: FastAPI, *, trip_id: int, message_id: int, text: str) -> int | None:
     """Background task after a user's message is saved and broadcast. Posts the assistant's proposal when the
     message proposes a plan and returns its message id; never raises."""
     try:
-        if rule_question(text) is None:
+        if not is_candidate(text, llm_on=llm_configured(app.state.settings)):
             return None  # most messages (and bare TikTok links): no database work at all
         async with app.state.sessionmaker() as session:
             trip = await session.get(Trip, trip_id)
@@ -187,7 +223,15 @@ async def react_to_message(app: FastAPI, *, trip_id: int, message_id: int, text:
             if trip is None or source is None or source.kind != "user" or source.trip_id != trip_id:
                 return None
             destination = trip.destination
-        proposal = await propose(app.state.settings, text, destination)
+        # While the LLM reads the message, the chat shows "WeeVo AI is thinking..." (brief §16.2).
+        thinking = llm_configured(app.state.settings)
+        if thinking:
+            await _thinking(app, trip_id, message_id, True)
+        try:
+            proposal = await propose(app.state.settings, text, destination)
+        finally:
+            if thinking:
+                await _thinking(app, trip_id, message_id, False)
         if proposal is None:
             return None
         question, options = proposal
@@ -198,7 +242,7 @@ async def react_to_message(app: FastAPI, *, trip_id: int, message_id: int, text:
                 trip_id=trip_id,
                 user_id=None,
                 kind="assistant",
-                text=proposal_text(question),
+                text=proposal_text(question, options),
                 payload={"action": "poll", "question": question, "options": options, "status": "open", "poll_id": None},
             )
             session.add(message)

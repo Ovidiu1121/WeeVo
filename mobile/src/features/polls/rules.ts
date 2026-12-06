@@ -128,6 +128,18 @@ export function votesToCastText(count: number): string {
   return count === 1 ? 'You have a vote to cast.' : `You have ${count} votes to cast.`;
 }
 
+/** The open poll created last (the newest), or undefined. Ties go to the higher id. */
+export function newestOpenPoll<T extends { id: number; status: PollStatus; created_at: string }>(polls: readonly T[]): T | undefined {
+  let newest: T | undefined;
+  for (const poll of polls) {
+    if (poll.status !== 'open') continue;
+    if (newest === undefined) { newest = poll; continue; }
+    const diff = Date.parse(poll.created_at) - Date.parse(newest.created_at);
+    if (diff > 0 || (diff === 0 && poll.id > newest.id)) newest = poll;
+  }
+  return newest;
+}
+
 type PollSummary = { status: PollStatus; deadline: string };
 
 /** The deadline of the open poll that closes first, or null. */

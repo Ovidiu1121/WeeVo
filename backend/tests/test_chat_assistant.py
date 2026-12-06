@@ -183,7 +183,7 @@ def test_llm_question_is_used_and_sees_only_text_and_destination(client, make_gr
     prompt, config = calls[0]
     assert "Albertina museum" in prompt and trip["destination"] in prompt
     assert "4321" not in prompt and "Bogdan" not in prompt and "Ana" not in prompt
-    assert config["http_options"]["timeout"] <= 6000
+    assert config["http_options"]["timeout"] == chat_assistant.LLM_TIMEOUT_MS
 
 
 @pytest.mark.parametrize(
@@ -209,6 +209,71 @@ def test_llm_is_not_asked_about_non_candidates(client, make_group, monkeypatch):
     calls = _use_llm(client, monkeypatch, lambda _: "{}")
     _send(client, trip, ana, "the museum was closed")
     assert calls == []
+
+
+@pytest.mark.parametrize(
+    ("text", "question"),
+    [
+        ("vreti la disneyland?", "Going to Disneyland?"),
+        ("i saw a nice activity to do which is ice skating inside the palace, what do you guys think?",
+         "Ice skating at the palace?"),
+    ],
+)
+def test_llm_judges_proposals_the_rules_miss(client, make_group, monkeypatch, text, question):
+    trip, (ana,) = make_group("Ana")
+    calls = _use_llm(client, monkeypatch, lambda _: json.dumps({
+        "is_proposal": True, "poll_question": question, "options": ["Yes", "No"], "confidence": 0.9}))
+    _send(client, trip, ana, text)
+    assert len(calls) == 1
+    assert _cards(client, trip, ana)[0]["payload"]["question"] == question
+
+
+def test_a_choice_question_becomes_a_poll_with_those_options(client, make_group, monkeypatch):
+    trip, (ana,) = make_group("Ana")
+    _use_llm(client, monkeypatch, lambda _: json.dumps({
+        "is_proposal": True, "poll_question": "Which hotel?", "options": ["100 lei", "200 lei", "300 lei"],
+        "confidence": 0.9}))
+    _send(client, trip, ana, "do you want the hotel for 100 lei or 200 lei or 300 lei?")
+    card = _cards(client, trip, ana)[0]
+    assert card["payload"]["options"] == ["100 lei", "200 lei", "300 lei"]
+    assert card["text"].endswith('"Which hotel?" (100 lei / 200 lei / 300 lei)')
+
+
+def test_the_chat_hears_when_the_ai_is_thinking(client, make_group, monkeypatch):
+    trip, (ana,) = make_group("Ana")
+    _use_llm(client, monkeypatch, lambda _: json.dumps({
+        "is_proposal": True, "poll_question": "Going to Disneyland?", "options": ["Yes", "No"], "confidence": 0.9}))
+    token = ana["Authorization"].removeprefix("Bearer ")
+    with client.websocket_connect(f"/trips/{trip['id']}/live?token={token}") as live:
+        sent = _send(client, trip, ana, "vreti la disneyland?")
+        events = [live.receive_json() for _ in range(4)]
+    types = [(e["type"], e.get("thinking")) for e in events]
+    assert types == [("message_created", None), ("assistant_thinking", True), ("assistant_thinking", False),
+                     ("message_created", None)]
+    assert events[1]["message_id"] == sent["id"] and events[1]["trip_id"] == trip["id"]
+
+
+def test_without_the_llm_only_the_rules_propose(client, make_group, monkeypatch):
+    trip, (ana,) = make_group("Ana")
+    _use_llm(client, monkeypatch, lambda _: "not json")
+    _send(client, trip, ana, "vreti la disneyland?")
+    assert _cards(client, trip, ana) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "llm_on", "expected"),
+    [
+        ("vreti la disneyland?", True, True),
+        ("vreti la disneyland?", False, False),
+        ("ice skating at the palace, I think it is a great idea", True, True),
+        ("do u wanna go to the Albertina museum?", False, True),
+        ("ok", True, False),
+        ("https://www.tiktok.com/@x/video/1", True, False),
+        ("the museum was closed", True, False),
+    ],
+)
+def test_gate(text, llm_on, expected):
+    assert chat_assistant.is_candidate(text, llm_on=llm_on) is expected
 
 
 def test_digest_ignores_assistant_messages(client, make_group, run_db):

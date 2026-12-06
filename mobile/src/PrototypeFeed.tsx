@@ -2,6 +2,7 @@
 // Only the visible page runs the TikTok Embed Player (player/v1) in a WebView; the others show a poster.
 // The WebView never receives touches (pointerEvents="none"), so vertical drags always go to the list,
 // and play/pause goes to the player through postMessage. Each page has room for our own buttons.
+import { useIsFocused } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Text } from './Typography';
 import { ActivityIndicator, Alert, AppState, FlatList, Linking, Pressable, StyleSheet, View, type ListViewToken } from 'react-native';
@@ -41,7 +42,10 @@ function relayScript(fromFrame: boolean) {
       if (data.type === 'onPlayerReady') message = 'ready';
       if (data.type === 'onStateChange' && data.value === 1) message = 'playing';
       if (data.type === 'onStateChange' && data.value === 2) message = 'paused';
-      if (data.type === 'onPlayerError') message = data.value && data.value.errorCode === 3002 ? 'paused' : 'error';
+      if (data.type === 'onPlayerError') {
+        var code = data.value && data.value.errorCode;
+        message = code === 3002 ? 'paused' : code === 2005 ? 'limited' : 'error';
+      }
       if (data.type === 'onError') message = 'error';
       if (message) window.ReactNativeWebView.postMessage(message);
     });
@@ -100,8 +104,10 @@ type PlayerMode = 'frame' | 'direct';
 function Player({ clip }: { clip: PagerClip }) {
   // `WebView` alone means `WebView<undefined>`, whose props type collapses to `never`.
   const player = useRef<WebView<object>>(null);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'playing' | 'paused' | 'error'>('loading');
+  // 'limited': TikTok answered TOO_MANY_REQUESTS (2005) for this connection; retrying another way only adds requests.
+  const [status, setStatus] = useState<'loading' | 'ready' | 'playing' | 'paused' | 'error' | 'limited'>('loading');
   const [mode, setMode] = useState<PlayerMode>('direct');
+  const limited = useRef(false);
   const source = useMemo(
     () =>
       mode === 'frame'
@@ -139,15 +145,22 @@ function Player({ clip }: { clip: PagerClip }) {
     );
   }
 
-  if (status === 'error') {
+  if (status === 'error' || status === 'limited') {
     return (
       <View style={styles.center}>
-        <Text style={styles.errorTitle}>This clip can't be played here.</Text>
-        <Text style={styles.errorHint}>It may have been deleted. The place found stays in the feed.</Text>
+        <Text style={styles.errorTitle}>
+          {status === 'limited' ? 'TikTok is busy right now.' : "This clip can't be played here."}
+        </Text>
+        <Text style={styles.errorHint}>
+          {status === 'limited'
+            ? 'Try again in a minute, or open it in TikTok. The place found stays in the feed.'
+            : 'It may have been deleted. The place found stays in the feed.'}
+        </Text>
         <View style={styles.errorActions}>
           <PillButton
             title="Try again"
             onPress={() => {
+              limited.current = false;
               setMode('direct');
               setStatus('loading');
             }}
@@ -172,8 +185,11 @@ function Player({ clip }: { clip: PagerClip }) {
           javaScriptCanOpenWindowsAutomatically={false}
           mediaPlaybackRequiresUserAction={false}
           allowsInlineMediaPlayback
+          // A private session per player: no TikTok cookies kept between clips or app starts. After the stacked
+          // feeds (2026-12-06) TikTok answered TOO_MANY_REQUESTS to this phone's stored TikTok identity on every
+          // network; a fresh session isn't tied to it. The cookie banner is declined again by the script.
+          incognito
           thirdPartyCookiesEnabled
-          sharedCookiesEnabled
           injectedJavaScriptBeforeContentLoaded={mode === 'direct' ? relayScript(false) : undefined}
           injectedJavaScript={mode === 'direct' ? DECLINE_COOKIE_BANNER : undefined}
           onShouldStartLoadWithRequest={({ url }) => {
@@ -192,8 +208,14 @@ function Player({ clip }: { clip: PagerClip }) {
               setStatus(previous => (previous === 'loading' ? 'ready' : previous));
             } else if (data === 'playing' || data === 'paused') {
               setStatus(data);
-            } else if (data === 'error') {
-              fail('the player reported an error');
+            } else if (data === 'limited') {
+              limited.current = true;
+              setStatus('limited');
+            } else if (data === 'error' && !limited.current) {
+              // TikTok sends a bare onError first and the reason (e.g. 2005) right after: wait for it.
+              setTimeout(() => {
+                if (!limited.current) fail('the player reported an error');
+              }, 500);
             }
           }}
         />
@@ -252,6 +274,9 @@ export function ClipPager<T>({
   extraData?: unknown;
 }) {
   const [appActive, setAppActive] = useState(AppState.currentState !== 'background');
+  // The trip dock opens screens on top of the feed, which stays mounted underneath: only the feed on screen may
+  // run a TikTok player. Hidden players kept loading and TikTok answered TOO_MANY_REQUESTS (2005) to all of them.
+  const focused = useIsFocused();
   const report = useRef(onIndexChange);
   useEffect(() => {
     report.current = onIndexChange;
@@ -267,7 +292,7 @@ export function ClipPager<T>({
     return () => subscription.remove();
   }, []);
 
-  const redraw = useMemo(() => [index, appActive, extraData], [index, appActive, extraData]);
+  const redraw = useMemo(() => [index, appActive, focused, extraData], [index, appActive, focused, extraData]);
 
   // A new page height (rotation, keyboard) moves every page: stay on the same clip.
   const shown = useRef(index);
@@ -297,7 +322,7 @@ export function ClipPager<T>({
         return (
           <View style={[styles.page, { height }]}>
             <View style={styles.frame}>
-              {position === index && appActive ? <Player key={clip.videoId} clip={clip} /> : <Poster clip={clip} />}
+              {position === index && appActive && focused ? <Player key={clip.videoId} clip={clip} /> : <Poster clip={clip} />}
               {renderOverlay?.(item, position)}
             </View>
             {renderBelow?.(item, position)}

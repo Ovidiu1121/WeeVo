@@ -1,7 +1,7 @@
 """Curated partner offers for "Book & save" (brief §16.3, §13). No LLM.
 
 Vienna has a hand-picked catalogue with indicative prices in euro per person (a hotel per night, an
-activity per ticket, insurance per day); they are converted to lei with settings.eur_to_ron, the same
+activity per ticket); they are converted to lei with settings.eur_to_ron, the same
 way as the curated suggestions. Other destinations get the partners' search links without prices.
 Every offer carries the "Partner" label: paid placements are always marked.
 """
@@ -16,7 +16,11 @@ from .suggestion_data import _lei, nights_label
 PARTNER_LABEL = "Partner"
 INSURER = "Allianz-Tiriac"
 INSURER_URL = "https://www.allianztiriac.ro"
-INSURANCE_LEI_PER_DAY = (("basic", "Basic", 2, "Medical costs and repatriation."), ("plus", "Plus", 4, "Higher medical limits, luggage and trip cancellation."))
+# Allianz-Tiriac travel insurance: flat price in lei per person for the trip (team decision, 2026-12-06).
+INSURANCE_PLANS = (
+    ("classic", "Classic", 30, "Medical costs and repatriation."),
+    ("plus", "Plus", 70, "Higher medical limits, luggage and trip cancellation."),
+)
 
 Kind = Literal["stay", "activity", "insurance"]
 SECTION_TITLES: dict[Kind, str] = {"stay": "Hotels", "activity": "Activities", "insurance": "Travel insurance"}
@@ -107,12 +111,12 @@ def insurance_offers(nights: int) -> list[Offer]:
             title=f"Travel insurance Europe, {days} days ({label})",
             partner=INSURER,
             description=description,
-            price_ron=per_day * days,
-            price_note=f"estimate, per person, {days} days",
+            price_ron=price,
+            price_note="per person",
             reservation_required=False,
             url=INSURER_URL,
         )
-        for key, label, per_day, description in INSURANCE_LEI_PER_DAY
+        for key, label, price, description in INSURANCE_PLANS
     ]
 
 

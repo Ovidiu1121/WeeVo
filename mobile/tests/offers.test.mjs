@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { badges, priceLine, visibleOffers, visibleSections } from '../src/features/offers/offersText.ts';
+import { badges, filterOptions, filterSections, priceLine, visibleOffers, visibleSections } from '../src/features/offers/offersText.ts';
 
 const offer = (id, extra = {}) => ({
   id, title: id, partner: 'Booking.com', description: 'd', price_ron: 500, price_note: 'estimate, per person, 3 nights',
@@ -28,4 +28,15 @@ test('badges', () => {
     ['Reservation needed', 'Fits everyone', 'Fits your budget'],
   );
   assert.deepEqual(badges(offer('a', { fits_group: false, fits_you: false })), []);
+});
+
+test('Book & save filters: All, then one chip per section', () => {
+  const sections = [
+    { kind: 'stay', title: 'Hotels', offers: [] },
+    { kind: 'activity', title: 'Activities', offers: [] },
+    { kind: 'insurance', title: 'Travel insurance', offers: [] },
+  ];
+  assert.deepEqual(filterOptions(sections).map(o => o.label), ['All', 'Hotels', 'Activities', 'Insurance']);
+  assert.equal(filterSections(sections, 'all').length, 3);
+  assert.deepEqual(filterSections(sections, 'insurance').map(s => s.kind), ['insurance']);
 });

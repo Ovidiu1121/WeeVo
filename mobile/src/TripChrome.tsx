@@ -14,6 +14,15 @@ const tabs = [
   { title: 'Money', path: '/expenses', icon: require('../assets/weevo/money.png') },
 ];
 
+/** Tabs switch instead of stacking: Home goes back to the trip home, a tab opened from another tab replaces it,
+ * and "+" (new poll) opens on top. Stacked copies of the feed each kept a TikTok player running. */
+function openTab(trip: string, from: string, to: string) {
+  const href = `${trip}${to}`;
+  if (to === '') router.dismissTo(href);
+  else if (from === '' || to === '/polls/new') router.navigate(href);
+  else router.replace(href);
+}
+
 /** The plum bottom bar of the trip screens, with the raised orange „+" (new poll) in the middle. */
 export function TripDock() {
   const path = usePathname();
@@ -26,7 +35,7 @@ export function TripDock() {
       const tint = current ? colors.accent : colors.paper;
       return <Pressable key={tab.title} accessibilityRole="button" accessibilityLabel={tab.title}
         accessibilityState={{ selected: current }} style={s.item}
-        onPress={() => { if (!current) router.navigate(`${match[1]}${tab.path}`); }}>
+        onPress={() => { if (!current) openTab(match[1], match[2], tab.path); }}>
         {tab.icon ? <>
           <Image source={tab.icon} resizeMode="contain" style={{ width: 22, height: 22, tintColor: tint }} />
           <Text style={[s.label, { color: tint }]}>{tab.title}</Text>

@@ -19,7 +19,8 @@ type Props = { tripId: number; userId: number };
 
 function PrivateEditor({ tripId, userId, status, onClose }: Props & { status: BudgetStatus; onClose: (saved: boolean) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
-  const [visible, setVisible] = useState(false);
+  // Your own amount is shown to you; the lock button can still hide it (e.g. while showing your screen).
+  const [visible, setVisible] = useState(true);
   const [inputError, setInputError] = useState<string | null>(null);
   const own = useQuery({ queryKey: ownKey(tripId, userId), queryFn: () => readOwn(tripId), gcTime: 0 });
   const amount = own.data?.max_amount;
@@ -202,7 +203,6 @@ function MemberBudget({ tripId, userId }: Props) {
               }}
             />
           )}
-          <PillButton title="Refresh budgets" variant="outline" busy={status.isFetching} onPress={() => void status.refetch()} />
         </>
       )}
     </View>

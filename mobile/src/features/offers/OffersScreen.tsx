@@ -2,14 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { Text } from '../../Typography';
-import { ActivityIndicator, Linking, RefreshControl, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, Linking, RefreshControl, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { errorMessage } from '../../api';
 import { icons, InfoPanel, Pill, PillButton, ScreenHeader, SectionLabel, text, Title } from '../../design';
 import { useSession } from '../../session';
 import { colors, layout } from '../../theme';
 import { ErrorText, Screen } from '../../ui';
 import { offersKey, readOffers } from './api';
-import { badges, notReadyText, priceLine, PRIVATE_NOTE, visibleSections, type Offer } from './offersText';
+import { badges, filterOptions, filterSections, notReadyText, priceLine, PRIVATE_NOTE, visibleSections, type Offer, type OfferFilter } from './offersText';
 
 /** Tone of each badge: lavender like „Fits everyone's budget" on the suggestions, peach for a heads-up. */
 const BADGE_TONE: Record<string, 'lavender' | 'peach' | 'notice'> = {
@@ -58,10 +58,11 @@ export function OffersScreen({ tripId }: { tripId: number }) {
   const { session } = useSession();
   const userId = session?.user.id ?? 0;
   const [onlyFits, setOnlyFits] = useState(false);
+  const [filter, setFilter] = useState<OfferFilter>('all');
   const query = useQuery({ queryKey: offersKey(tripId, userId), queryFn: () => readOffers(tripId) });
   const data = query.data;
   const ready = data?.ready === true;
-  const sections = data ? visibleSections(data.sections, ready && onlyFits) : [];
+  const sections = data ? filterSections(visibleSections(data.sections, ready && onlyFits), filter) : [];
 
   return (
     <Screen full refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}>
@@ -82,6 +83,13 @@ export function OffersScreen({ tripId }: { tripId: number }) {
       )}
       {data && (
         <>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={local.filters}
+            accessibilityRole="tablist">
+            {filterOptions(data.sections).map(option => (
+              <PillButton key={option.key} title={option.label} size="sm"
+                variant={filter === option.key ? 'primary' : 'outline'} onPress={() => setFilter(option.key)} />
+            ))}
+          </ScrollView>
           <InfoPanel icon={icons.info} tone="notice">
             {ready
               ? `${data.range_label ? `Everyone's budget: ${data.range_label}. ` : ''}Offers marked "Partner" are paid placements.`
@@ -116,6 +124,7 @@ export function OffersScreen({ tripId }: { tripId: number }) {
 
 const local = StyleSheet.create({
   pill: { paddingVertical: 5 },
+  filters: { gap: 8, paddingVertical: 2 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   start: { alignSelf: 'flex-start' },
   inactive: { opacity: 0.55 },

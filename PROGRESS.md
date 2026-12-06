@@ -198,7 +198,9 @@ cd backend
 
 **Known phone gotchas (all fixed in code, listed so nobody re-debugs them)**
 - The TikTok player inside an iframe fails on Android with SERVER_ERROR 2001; `src/PrototypeFeed.tsx` loads the player page directly and answers TikTok's cookie banner by itself. Player diagnostics are logged in dev: `adb logcat -d | findstr "[player"`.
+- `onPlayerError` 2005 TOO_MANY_REQUESTS on every clip (2026-12-06, after the redesign): the new bottom dock stacked a new feed screen on every "Feed" tap and each hidden feed kept its TikTok player loading, so TikTok saw several players at once. Fixed: a feed runs its player only while focused (`useIsFocused` in `ClipPager`), and the dock switches tabs instead of stacking (`openTab` in `src/TripChrome.tsx`). If 2005 still shows, the app says "TikTok is busy right now" (Try again / Open in TikTok) without the iframe retry. Keep a screen recording of the feed playing as a demo backup.
 - Gemini's free quota (~20 requests/day per model) runs out fast: the backend falls back to `gemini-3.5-flash`, then to rules (`backend/app/llm.py`). Rehearse with `GEMINI_MODEL=` empty in `backend/.env`.
+- Gemini rejects a request deadline under 10 s (400 "Minimum allowed deadline is 10s"). Until 2026-12-06 every chat-assistant (6 s) and suggestions (8 s) AI call failed this way and only the rules answered; `llm.py` now always sends at least 10 s and keeps the shorter budget with its own asyncio limit.
 
 ### Reference (the original setup notes)
 
@@ -245,7 +247,8 @@ adb reverse tcp:8000 tcp:8000   # backend
 
 Then press `a` in the Metro terminal, or open `exp://127.0.0.1:8081` in Expo Go. The app calls `http://localhost:8000` unless `mobile/.env` sets `EXPO_PUBLIC_API_URL` (see `mobile/.env.example`).
 
-Remote phones (not tried yet): `ngrok http --url=<your static domain> 8000`; set `PUBLIC_BASE_URL` in `backend/.env` and `EXPO_PUBLIC_API_URL` in `mobile/.env` to `https://<your static domain>`; Expo Go on a remote phone also needs Metro through a tunnel (`npx expo start --tunnel`).
+**Shared team server through ngrok (2026-12-06).** Venci's laptop runs the one backend + Postgres for the whole team, exposed at **`https://disagree-unsigned-idly.ngrok-free.dev`** (Venci's free static ngrok domain; `backend/.env` has `PUBLIC_BASE_URL` set to it). On that laptop: `ngrok http --url=https://disagree-unsigned-idly.ngrok-free.dev 8000` in its own terminal, next to the backend; the laptop must stay awake and online. Check it: `https://disagree-unsigned-idly.ngrok-free.dev/health` gives `{"ok":true}` (a browser shows an ngrok "Visit site" page first; the app doesn't).
+Teammates testing on their own phone + laptop: no backend or Postgres of their own. In `mobile/.env` set `EXPO_PUBLIC_API_URL=https://disagree-unsigned-idly.ngrok-free.dev`, phone on USB, `adb reverse tcp:8081 tcp:8081` only (no 8000), `npx expo start --localhost --clear`, press `a` (our development build). Everyone shares the same trips, chat and polls in real time. Demo CLI commands (`invite-me`, `budgets`, `reset-demo`) run on Venci's laptop.
 
 ### Our own Android build (EAS, free Expo account)
 

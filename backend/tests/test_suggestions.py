@@ -192,7 +192,7 @@ def test_the_llm_gets_a_short_timeout_and_all_asks_for_fewer(client, ready_trip,
     _suggest(client, trip["id"], members[0], "stay")
     assert suggestions_router.TIMEOUT_MS == 8_000 < llm.TIMEOUT_MS
     # The LLM helper may try several models per request: every attempt keeps the short timeout.
-    assert all(config["http_options"] == {"timeout": 8_000} for _prompt, _system, config in prompts)
+    assert all(config["http_options"] == {"timeout": 10_000} for _prompt, _system, config in prompts)
     assert "up to 9 options" in prompts[0][0] and "up to 12 options" in prompts[-1][0]
 
 

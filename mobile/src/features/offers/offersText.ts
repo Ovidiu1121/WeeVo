@@ -54,6 +54,18 @@ export function visibleSections(sections: OfferSection[], onlyFitsEveryone: bool
   return sections.map(section => ({ ...section, offers: visibleOffers(section.offers, onlyFitsEveryone) }));
 }
 
+/** The filter chips at the top of Book & save: "All", then one per section the trip has. */
+export type OfferFilter = 'all' | OfferKind;
+export const FILTER_LABELS: Record<OfferKind, string> = { stay: 'Hotels', activity: 'Activities', insurance: 'Insurance' };
+
+export function filterOptions(sections: OfferSection[]): { key: OfferFilter; label: string }[] {
+  return [{ key: 'all', label: 'All' }, ...sections.map(s => ({ key: s.kind, label: FILTER_LABELS[s.kind] ?? s.title }))];
+}
+
+export function filterSections(sections: OfferSection[], filter: OfferFilter): OfferSection[] {
+  return filter === 'all' ? sections : sections.filter(s => s.kind === filter);
+}
+
 export function badges(offer: Offer): string[] {
   const list: string[] = [];
   if (offer.reservation_required) list.push('Reservation needed');

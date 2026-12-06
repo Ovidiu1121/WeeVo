@@ -67,7 +67,8 @@ def test_invalid_json_or_errors_fall_back_to_none(monkeypatch):
     assert asyncio.run(llm.generate_text(settings(), "p")) is None
 
 
-def test_timeout_defaults_to_20_s_and_a_caller_can_shorten_it(monkeypatch):
+def test_timeout_defaults_to_20_s_and_gemini_gets_at_least_10_s(monkeypatch):
+    """Gemini rejects a request deadline under 10 s; a shorter budget is kept by our own asyncio limit."""
     seen = []
 
     async def fake(_settings, _prompt, config):
@@ -78,7 +79,7 @@ def test_timeout_defaults_to_20_s_and_a_caller_can_shorten_it(monkeypatch):
     asyncio.run(llm.generate_text(settings(), "p"))
     asyncio.run(llm.generate_text(settings(), "p", timeout_ms=5_000))
     asyncio.run(llm.generate_json(settings(), "p", Place, timeout_ms=8_000))
-    assert seen == [{"timeout": 20_000}, {"timeout": 5_000}, {"timeout": 8_000}]
+    assert seen == [{"timeout": 20_000}, {"timeout": 10_000}, {"timeout": 10_000}]
 
 
 def test_model_chain_is_the_main_model_then_the_fallbacks_without_duplicates():
@@ -159,4 +160,4 @@ def test_the_fallback_only_gets_the_time_left_of_the_budget(monkeypatch):
     two = settings(gemini_model="main", gemini_fallback_models="backup")
     # 2 s budget: the main model times out (~3 s with the hard limit), nothing is left for the backup.
     assert asyncio.run(llm.generate_text(two, "p", timeout_ms=2_000)) is None
-    assert seen == [("main", 2_000)]
+    assert seen == [("main", 10_000)]

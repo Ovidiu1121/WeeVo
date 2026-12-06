@@ -24,6 +24,7 @@ log = logging.getLogger(__name__)
 T = TypeVar("T", bound=BaseModel)
 TIMEOUT_MS = 20_000  # the default; a caller someone waits on (suggestions) passes a shorter one
 MIN_ATTEMPT_MS = 1_500  # below this, another model can't answer in time: give up and use the rules
+MIN_SERVER_DEADLINE_MS = 10_000  # Gemini refuses a shorter request deadline (400 INVALID_ARGUMENT)
 COOLDOWN_CODES = {403, 404, 429}  # no permission, unknown model, quota exhausted: retrying soon won't help
 
 _cooldown_until: dict[str, float] = {}  # model -> time.monotonic() when it may be tried again
@@ -73,8 +74,11 @@ async def _generate(settings: Settings, prompt: str, config_fields: dict):
 
 
 async def _generate_within(settings: Settings, prompt: str, config_fields: dict, timeout_ms: int):
-    """_generate with the HTTP timeout set, and a hard limit on top in case the SDK retries or hangs."""
-    config_fields = config_fields | {"http_options": {"timeout": timeout_ms}}
+    """_generate with the HTTP timeout set, and a hard limit on top in case the SDK retries or hangs.
+    Gemini rejects a request deadline under 10 s (400 "Minimum allowed deadline is 10s"), so the HTTP timeout
+    is at least that; our own shorter budget is kept by the asyncio limit."""
+    http_timeout = max(timeout_ms, MIN_SERVER_DEADLINE_MS)
+    config_fields = config_fields | {"http_options": {"timeout": http_timeout}}
     return await asyncio.wait_for(_generate(settings, prompt, config_fields), timeout=timeout_ms / 1000 + 1)
 
 

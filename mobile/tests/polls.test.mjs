@@ -10,6 +10,7 @@ import {
   kindLabel,
   labelKey,
   nearestOpenDeadline,
+  newestOpenPoll,
   newPollNotice,
   newPollProblem,
   openPollsText,
@@ -185,4 +186,16 @@ test('pollPriceText shows one shared price only', async () => {
   assert.equal(pollPriceText([{ price_estimate: 90 }, { price_estimate: 90 }]), '~90 RON');
   assert.equal(pollPriceText([{ price_estimate: 90 }, { price_estimate: 120 }]), null);
   assert.equal(pollPriceText([{ price_estimate: null }]), null);
+});
+
+test('the home card shows the newest open poll', () => {
+  const polls = [
+    { id: 1, status: 'open', created_at: '2026-12-05T10:00:00Z' },
+    { id: 2, status: 'closed', created_at: '2026-12-06T10:00:00Z' },
+    { id: 3, status: 'open', created_at: '2026-12-05T12:00:00Z' },
+    { id: 4, status: 'open', created_at: '2026-12-05T12:00:00Z' },
+  ];
+  assert.equal(newestOpenPoll(polls).id, 4);
+  assert.equal(newestOpenPoll(polls.slice(0, 2)).id, 1);
+  assert.equal(newestOpenPoll([polls[1]]), undefined);
 });

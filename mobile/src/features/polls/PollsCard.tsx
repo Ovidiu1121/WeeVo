@@ -9,10 +9,10 @@ import { ErrorText } from '../../ui';
 import { useNow, usePolls, useVote } from './hooks';
 import { setUpPollNotifications } from './notifications';
 import type { Poll } from './api';
-import { closesInText, nearestOpenDeadline, openPollsText, timeLeftText, votesToCastText } from './rules';
+import { closesInText, nearestOpenDeadline, newestOpenPoll, openPollsText, timeLeftText, votesToCastText } from './rules';
 
-/** The vote card of the trip home: the open poll that closes first, with its options as quick-vote buttons;
- * with no open poll, how many votes there are and the way to start one. */
+/** The vote card of the trip home: the newest open poll, with its options as quick-vote buttons, and how many
+ * open polls still wait for my vote; with no open poll, how many votes there are and the way to start one. */
 export function PollsCard({ trip }: { trip: TripDetail }) {
   const polls = usePolls(trip.id);
   const now = useNow(30_000);
@@ -23,9 +23,9 @@ export function PollsCard({ trip }: { trip: TripDetail }) {
   const open = polls.data?.filter(poll => poll.status === 'open') ?? [];
   const nearest = nearestOpenDeadline(open);
   const toCast = votesToCastText(open.filter(poll => poll.my_option_id === null).length);
-  const first = open.find(poll => poll.deadline === nearest);
+  const newest = newestOpenPoll(open);
 
-  if (first) return <QuickVote key={first.id} poll={first} now={now} />;
+  if (newest) return <QuickVote key={newest.id} poll={newest} now={now} toCast={toCast} />;
   return (
     <View style={local.card}>
       <Text style={local.label}>Group votes</Text>
@@ -46,12 +46,10 @@ export function PollsCard({ trip }: { trip: TripDetail }) {
   );
 }
 
-function QuickVote({ poll, now }: { poll: Poll; now: number }) {
+function QuickVote({ poll, now, toCast }: { poll: Poll; now: number; toCast: string }) {
   const vote = useVote(poll.trip_id, poll.id);
   const left = Date.parse(poll.deadline) - now;
   const closed = left <= 0;
-  const shown = poll.options.slice(0, 2);
-  const more = poll.options.length - shown.length;
   const openPoll = () => router.push(`/trip/${poll.trip_id}/polls/${poll.id}`);
   return (
     <View style={local.card}>
@@ -67,15 +65,15 @@ function QuickVote({ poll, now }: { poll: Poll; now: number }) {
         <Text style={local.question}>{poll.question}</Text>
       </Pressable>
       <View style={local.buttons}>
-        {shown.map(option => (
+        {poll.options.map(option => (
           <PillButton key={option.id} title={option.label} variant={poll.my_option_id === option.id ? 'primary' : 'outline'}
             disabled={vote.isPending || closed} onPress={() => vote.mutate(option.id)} style={local.button} />
         ))}
       </View>
       {vote.error && <ErrorText>{errorMessage(vote.error)}</ErrorText>}
-      <Pressable accessibilityRole="button" onPress={more > 0 ? openPoll : () => router.push(`/trip/${poll.trip_id}/polls`)}
-        style={local.link}>
-        <Text style={local.linkText}>{more > 0 ? `${more} more option${more === 1 ? '' : 's'} in the poll` : 'View all polls'}</Text>
+      {toCast !== '' && <Text style={text.body}>{toCast}</Text>}
+      <Pressable accessibilityRole="button" onPress={() => router.push(`/trip/${poll.trip_id}/polls`)} style={local.link}>
+        <Text style={local.linkText}>View all polls</Text>
         <Icon name={icons.forward} size={16} />
       </Pressable>
     </View>

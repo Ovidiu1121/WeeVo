@@ -44,6 +44,7 @@ def test_vienna_catalogue_before_budgets(client, make_group):
     insurance = kinds["insurance"][0]
     assert insurance["partner"] == "Allianz-Tiriac" and insurance["url"] == "https://www.allianztiriac.ro"
     assert "4 days" in insurance["title"]
+    assert [(o["title"].rsplit("(", 1)[1], o["price_ron"]) for o in kinds["insurance"]] == [("Classic)", 30), ("Plus)", 70)]
 
 
 def test_fits_everyone_and_private_fits_you(client, make_group):

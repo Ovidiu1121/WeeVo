@@ -20,3 +20,6 @@ export const acceptProposal = (tripId: number, messageId: number) =>
 /** "Not now": closes the proposal for everyone. */
 export const dismissProposal = (tripId: number, messageId: number) =>
   api<ChatMessage>(`/trips/${tripId}/messages/${messageId}/dismiss`, { method: 'POST' });
+
+/** When the chat assistant started reading a message (ms), or null: set by the `assistant_thinking` live event. */
+export const thinkingKey = (tripId: number) => ['assistant-thinking', tripId];

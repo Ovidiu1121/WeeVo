@@ -13,7 +13,7 @@ import { colors, fonts, layout } from '../../theme';
 import { findTikTokUrl } from '../../tiktok';
 import { ErrorText, Muted } from '../../ui';
 import { chatDayLabel } from '../itinerary/planText';
-import { acceptProposal, dismissProposal, messagesKey, readMessages, sendMessage } from './api';
+import { acceptProposal, dismissProposal, messagesKey, readMessages, sendMessage, thinkingKey } from './api';
 import { chatRows, isAssistant, localClock, mergeMessages, PAGE_SIZE, type ChatMessage, type ChatRow } from './chatText';
 import { MAX_DRAFT_LENGTH, withDraft } from './shareText';
 import { useMessages } from './useMessages';
@@ -57,6 +57,16 @@ export function ChatScreen({ tripId, incomingDraft = '' }: { tripId: number; inc
   });
   const text = draft.trim();
 
+  // "WeeVo AI is thinking…" while the assistant reads a message; gone after 20 s even if the end event is missed.
+  const thinkingSince = useQuery<number | null>({ queryKey: thinkingKey(tripId), queryFn: () => null, staleTime: Infinity }).data ?? null;
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (thinkingSince === null) return;
+    const timer = setTimeout(() => tick(n => n + 1), THINKING_MAX_MS - (Date.now() - thinkingSince) + 50);
+    return () => clearTimeout(timer);
+  }, [thinkingSince]);
+  const thinking = thinkingSince !== null && Date.now() - thinkingSince < THINKING_MAX_MS;
+
   const all = messages.data;
   // Newest first: the inverted list keeps the newest message at the bottom, next to the input.
   const rows = useMemo(() => (all ? chatRows(all, myId).reverse() : []), [all, myId]);
@@ -91,6 +101,7 @@ export function ChatScreen({ tripId, incomingDraft = '' }: { tripId: number; inc
             renderItem={({ item }) => <MessageRow row={item} tripId={tripId} today={today} />}
             contentContainerStyle={local.list}
             keyboardShouldPersistTaps="handled"
+            ListHeaderComponent={thinking ? <ThinkingBubble /> : undefined}
             ListFooterComponent={
               canLoadOlder ? (
                 <View style={local.older}>
@@ -182,6 +193,18 @@ function MessageRow({ row, tripId, today }: { row: ChatRow; tripId: number; toda
 }
 
 /** The AI assistant's card (brief 16.2): the proposal with "Start poll" / "Not now"; once accepted "Poll started". */
+const THINKING_MAX_MS = 20_000;
+
+function ThinkingBubble() {
+  return (
+    <View style={local.thinking} accessibilityLiveRegion="polite">
+      <Pill tone="lavender" icon={icons.sparkles}>WeeVo AI</Pill>
+      <ActivityIndicator size="small" color={colors.accent} />
+      <Text style={local.thinkingText}>is thinking…</Text>
+    </View>
+  );
+}
+
 function AssistantCard({ message, tripId }: { message: ChatMessage; tripId: number }) {
   const client = useQueryClient();
   const payload = message.payload;
@@ -225,6 +248,8 @@ function AssistantCard({ message, tripId }: { message: ChatMessage; tripId: numb
 }
 
 const local = StyleSheet.create({
+  thinking: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
+  thinkingText: { color: colors.muted, fontSize: 14 },
   card: { alignSelf: 'stretch', backgroundColor: colors.card, borderColor: colors.rule, borderWidth: 1, borderRadius: layout.radius, padding: 16, gap: 10, marginVertical: 6 },
   cardText: { color: colors.ink, fontSize: 15, lineHeight: 22 },
   cardButtons: { flexDirection: 'row', alignItems: 'center', gap: 10 },
