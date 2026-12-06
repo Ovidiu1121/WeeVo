@@ -1,0 +1,56 @@
+// Wording and filtering for "Book & save". Keep this file free of imports: tests load it in Node.
+
+export type OfferKind = 'stay' | 'activity' | 'insurance';
+
+export type Offer = {
+  id: string;
+  title: string;
+  partner: string;
+  description: string;
+  price_ron: number | null;
+  price_note: string | null;
+  reservation_required: boolean;
+  url: string;
+  partner_label: string;
+  fits_group: boolean | null;
+  fits_you: boolean | null;
+};
+
+export type OfferSection = { kind: OfferKind; title: string; offers: Offer[] };
+
+export type OffersResponse = { ready: boolean; range_label: string | null; sections: OfferSection[] };
+
+export const MIN_BUDGETS = 3;
+export const PRIVATE_NOTE = 'Only you see this.';
+
+function groupThousands(amount: number): string {
+  return String(Math.round(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+/** "~450 lei/person · estimate, per person, 3 nights"; null when the price is unknown (nothing is shown). */
+export function priceLine(offer: Pick<Offer, 'price_ron' | 'price_note'>): string | null {
+  if (offer.price_ron === null) return null;
+  const price = `~${groupThousands(offer.price_ron)} lei/person`;
+  return offer.price_note ? `${price} · ${offer.price_note}` : price;
+}
+
+/** With the switch on, only offers the group can afford stay; unpriced offers (fits_group null) stay too. */
+export function visibleOffers(offers: Offer[], onlyFitsEveryone: boolean): Offer[] {
+  return onlyFitsEveryone ? offers.filter(offer => offer.fits_group !== false) : offers;
+}
+
+export function visibleSections(sections: OfferSection[], onlyFitsEveryone: boolean): OfferSection[] {
+  return sections.map(section => ({ ...section, offers: visibleOffers(section.offers, onlyFitsEveryone) }));
+}
+
+export function badges(offer: Offer): string[] {
+  const list: string[] = [];
+  if (offer.reservation_required) list.push('Reservation needed');
+  if (offer.fits_group === true) list.push('Fits everyone');
+  if (offer.fits_you === true) list.push('Fits your budget');
+  return list;
+}
+
+export function notReadyText(): string {
+  return `The "fits everyone" badges show up once at least ${MIN_BUDGETS} people set their budget.`;
+}

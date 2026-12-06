@@ -284,3 +284,36 @@ def test_reset_demo_wipes_and_seeds(database_url: str, tmp_path: Path) -> None:
     assert main(argv, http=httpx.Client(), out=lines.append) == 0, lines
     assert "38 clips added" in lines[1]
     assert not sessions.exists()
+
+
+def test_invite_me_creates_the_trip_and_invites_the_phones(client, tmp_path: Path) -> None:
+    sessions = tmp_path / "sessions.json"
+    lines: list[str] = []
+
+    def run(*argv: str) -> int:
+        lines.clear()
+        return main(["--sessions", str(sessions), *argv], http=client, out=lines.append)
+
+    ana = client.post("/auth/guest", json={"name": "Ana", "phone": "0722 123 456"}).json()
+    ana_headers = {"Authorization": f"Bearer {ana['token']}"}
+    assert run("invite-me", "--phone", "+40 722 123 456", "--phone", "0733 000 111") == 0, lines
+    assert any("invited +40 722 123 456" in line for line in lines)
+    assert any("no account yet" in line for line in lines)
+
+    state = State.load(sessions)
+    assert state.trip_name == "Trip to Wien Xmas Market"
+    assert [g.name for g in state.guests] == ["Andrei", "Bogdan", "Carla"]
+    assert {g.trip_id for g in state.guests} == {state.trip_id}
+
+    [invite] = client.get("/me/invites", headers=ana_headers).json()
+    assert invite["trip"]["id"] == state.trip_id and invite["invited_by"]["name"] == "Andrei"
+    assert invite["trip"]["start_date"] == "2026-12-19" and invite["trip"]["destination"] == "Vienna"
+    assert client.post(f"/invites/{invite['id']}/accept", headers=ana_headers).status_code == 200
+
+    # The other commands work on that trip.
+    assert run("budgets", "--amounts", "900,1500,1100") == 0, lines
+    assert "3/4 budgets set" in lines[-1]
+    assert run("poll", "--as", "Bogdan", "Albertina Museum, yes or no?") == 0, lines
+    assert run("vote-all", "--option", "Yes") == 0, lines
+    assert "3/4 voted" in lines[-1]
+    assert run("invite-me", "--phone", "12") == 1 and "not a valid phone number" in lines[-1]

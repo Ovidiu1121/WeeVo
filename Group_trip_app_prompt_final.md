@@ -92,8 +92,8 @@ Modules 1–6 are the base that every competitor has. Modules 7–12 are our ext
 
 | # | Module | What it does | Type | MVP |
 |---|---|---|---|---|
-| 1 | Trips and invitations | Create a trip (destination, period), invite by link or code; friends join with one tap | Base | Yes |
-| 2 | Group chat | A chat per trip with messages and links; TikTok links sent in the chat appear in the trip's feed for everyone (team decision 2026-12-05); the AI reads the chat to extract decisions (P2) | Base | Simple (text + links) |
+| 1 | Trips and invitations | Create an account (name + phone number); create a trip (destination, period); invite by phone number, link or code; friends join with one tap (phone invites added 2026-12-06, section 16.1) | Base | Yes |
+| 2 | Group chat | A chat per trip with messages and links; TikTok links sent in the chat appear in the trip's feed for everyone (team decision 2026-12-05); an AI assistant watches the conversation and, when someone proposes a plan, offers to start a poll in real time (added 2026-12-06, section 16.2) | Base | Simple (text + links + AI assistant) |
 | 3 | Polls | Votes on destination, dates, stay and activities; anyone can add options | Base | Yes |
 | 4 | Itinerary | Day-by-day plan with times, places, notes and a map; filled from winning votes | Base | Yes |
 | 5 | Expenses | Who paid what, equal or custom split, who owes whom, settlement in lei, Revolut payment link | Base | Simple |
@@ -104,6 +104,7 @@ Modules 1–6 are the base that every competitor has. Modules 7–12 are our ext
 | 10 | "What you missed" | Personal summary: decisions made since your last visit, how much you owe, which votes you still have open; plus "What to know for tomorrow" one day before | Extra | Yes |
 | 11 | TikTok feed | Share from TikTok into the app; the video appears in a vertical feed. On each video: 👍/👎 vote, "Add to itinerary", "How much?", "Make it a vote". Plus a collective feed per destination from all groups (section 10) | Extra | Yes |
 | 12 | Adapted to Romania | Fuel split by car and kilometres, road vignettes, cabins and guesthouses that aren't on Booking, lei | Extra | Partial |
+| 13 | "Book & save" | A page of partner offers per trip: hotels, activities (including the ones that need a reservation, with prices) and travel insurance, marked against the group's anonymous budget and, privately, against your own (added 2026-12-06, section 16.3) | Extra | Yes |
 
 **Ideas kept for later (not built now; roadmap only):**
 
@@ -122,8 +123,8 @@ For the hackathon we build a complete app at a basic level, but we only truly po
 | Priority | What's included | Level of finish |
 |---|---|---|
 | P0 – mandatory | Trip + invitation, anonymous budget, anonymous vote, deadlines + reminders, a simple group chat (the source of the TikTok feed), TikTok feed with voting, itinerary from votes | Works end to end, looks good in the demo |
-| P1 – important | "What you missed" summary, AI suggestions within the budget, expenses with "who owes whom" | Works, simple UI |
-| P2 – if time is left | AI decision extraction from the group chat, fuel per kilometre, Revolut link | Simple or a mock-up |
+| P1 – important | "What you missed" summary, AI suggestions within the budget, expenses with "who owes whom"; added by the team on 2026-12-06: accounts with a phone number and invites by phone, the chat AI assistant that proposes polls, the "Book & save" partner page (section 16) | Works, simple UI |
+| P2 – if time is left | AI extraction of expenses and tasks from the group chat (poll proposals are P1, section 16.2), fuel per kilometre, Revolut link | Simple or a mock-up |
 | After the hackathon | WhatsApp import, availability calendar, YouTube Shorts, documents, other event types, iOS Share Extension | Only in the pitch, as the roadmap |
 
 ## 6. Team roles (Proposal, to be confirmed by the team)
@@ -183,7 +184,8 @@ The TikTok video reaches the app through Share. The backend enriches it with oEm
 
 | Table | Main fields | Notes |
 |---|---|---|
-| `users` | id, name, avatar_url, push_token, token_hash | `token_hash` = SHA-256 of the guest access token; the token itself is never stored |
+| `users` | id, name, phone, avatar_url, push_token, token_hash | `token_hash` = SHA-256 of the guest access token; the token itself is never stored. `phone` (unique, normalised, section 16.1) is shown only to its owner |
+| `trip_invites` | id, trip_id, phone, invited_by, status (pending/accepted/declined) | invites by phone number (section 16.1); unique per trip and phone |
 | `trips` | id, name, destination, start_date, end_date, currency, invite_code, created_by | currency defaults to RON |
 | `trip_members` | trip_id, user_id, role (owner/member), last_seen_at | last_seen_at feeds "What you missed" |
 | `budgets` | trip_id, user_id, max_amount, currency | **Private.** Only the owner sees their own amount |
@@ -195,7 +197,7 @@ The TikTok video reaches the app through Share. The backend enriches it with oEm
 | `itinerary_items` | id, trip_id, day, start_time, title, place_name, lat, lng, cost_estimate, source (poll/feed/manual) | |
 | `expenses` | id, trip_id, paid_by, amount, currency, description, split_type | |
 | `expense_shares` | expense_id, user_id, amount | |
-| `messages` | id, trip_id, user_id, text, created_at | |
+| `messages` | id, trip_id, user_id, text, kind (user/assistant), payload, created_at | `user_id` is empty and `kind` = assistant for the AI assistant's messages; `payload` (JSON) holds the proposed action (section 16.2) |
 
 Every table also has `created_at`.
 
@@ -228,8 +230,8 @@ The poll creation request supplies the question, kind, anonymity flag, deadline 
 
 | Method | Route | What it does |
 |---|---|---|
-| POST | `/auth/guest` | Creates a guest session from a display name; returns the access token once |
-| GET/PATCH | `/me` | Your own profile (name) |
+| POST | `/auth/guest` | Creates an account from a display name and (optionally in the API, required in the app) a phone number; returns the access token once |
+| GET/PATCH | `/me` | Your own profile (name, phone) |
 | PUT | `/me/push-token` | Saves the phone's push token |
 | GET | `/trips` | The trips you're a member of |
 | GET | `/trips/{id}` | Trip details, members, invite code |
@@ -243,6 +245,11 @@ The poll creation request supplies the question, kind, anonymity flag, deadline 
 | GET | `/j/{code}` | Invite web page that opens the app |
 | GET/POST | `/trips/{id}/messages` | Chat history; sends a message (TikTok links in it go to the feed) |
 | DELETE | `/expenses/{id}` | Deletes an expense entered by mistake (the payer or the organiser) |
+| POST | `/trips/{id}/invites` | Invites a phone number to the trip (section 16.1) |
+| GET | `/me/invites` | Your pending invites (matched by your phone number) |
+| POST | `/invites/{id}/accept`, `/invites/{id}/decline` | Answers an invite; accepting joins the trip |
+| POST | `/trips/{id}/messages/{message_id}/accept`, `.../dismiss` | Accepts (starts the poll) or dismisses an AI assistant proposal (section 16.2) |
+| GET | `/trips/{id}/offers` | The "Book & save" partner offers (section 16.3) |
 
 ## 10. TikTok integration: what is and isn't possible
 
@@ -281,7 +288,8 @@ Videos can play inside our app, in a vertical feed like TikTok's, but only video
 | Pipeline | Input | Output | Who enforces the rule |
 |---|---|---|---|
 | TikTok extraction | text of the chat message that shared the link + author + trip destination | place_name, category, price_estimate_ron, confidence | LLM, then geocoding |
-| Chat extraction | new messages since the last run | decisions, expenses, tasks, open_questions | LLM proposes; a member confirms before it enters the plan |
+| Chat assistant (real time, section 16.2) | one new chat message + the trip destination | is_proposal, poll_question, place_name, options, confidence | A rule gate picks the candidate messages; the LLM (or the rules) proposes; a member taps "Start poll" |
+| Chat extraction (P2) | new messages since the last run | expenses, tasks, open_questions | LLM proposes; a member confirms before it enters the plan |
 | Suggestions within budget | destination, dates, preferences from feed reactions | list of options with estimated prices | LLM generates; code removes everything above the group's cap |
 | "What you missed" | all changes since the user's last_seen_at | 3–5 personal lines | LLM writes; the data comes from the database |
 | Deadlines and reminders | polls with a deadline | push notifications, closing the poll | Code only (scheduler), no LLM |
@@ -310,16 +318,17 @@ If the caption does not name a specific place, set place_name to null and confid
 The demo follows a group of 4 friends going to the Vienna Christmas markets. It runs on 2 phones (the organiser + one member); the other members are simulated.
 
 1. **The hook (15 s):** a screenshot of a WhatsApp group with 200 unread messages. "Anyone who has organised a group vacation knows what this looks like."
-2. **Create and invite (20 s):** the organiser creates "Vienna, 19–22 December", and the others join through the link.
+2. **Create and invite (20 s):** the presenter creates an account with their phone number; Andrei (simulated) invites that number to "Trip to Wien Xmas Market" and the invite pops up on the phone: one tap to join. The others join through the link.
 3. **Anonymous budget (40 s):** everyone sets their budget in secret. The screen shows "4/4 budgets set", and the accommodation suggestions automatically fit everyone. "Nobody had to say how much they have."
 4. **TikTok feed (60 s):**
    - A live share from TikTok into the app; the video appears in the feed with the place extracted by the AI.
    - Swipe through the collective feed of Christmas markets, 👍/👎, then "Add to itinerary".
 5. **Anonymous vote with a deadline (40 s):**
+   - In the chat someone writes "do u wanna go to the Albertina museum?"; the AI assistant answers in real time with "Start a poll: Going to the Albertina museum?". One tap starts it.
    - "Museum X, yes or no?". The result shows only totals.
    - One member hasn't voted, so the app sends them a reminder. At the deadline the vote closes by itself.
 6. **"What you missed" (30 s):** the member who hasn't opened the app for 3 days gets their personal summary: what was decided, how much they owe, what they still have to vote on.
-7. **Closing (20 s):** the final day-by-day itinerary and the expenses, then the pitch and the business model.
+7. **Closing (20 s):** "Book & save" (hotels, activities and travel insurance that fit the group's budget: our commission), the final day-by-day itinerary and the expenses, then the pitch and the business model.
 
 ## 13. Business model (updated; Proposal)
 
@@ -362,7 +371,7 @@ The extras that bring users in (anonymous budget, anonymous vote, reminders) sta
 - They appear as a voting option, not as a decision already made.
 - Individual budgets are never sold or shared with partners.
 
-**Note:** the MVP scope in section 5 doesn't include sponsored suggestions, in-app booking, or the Free/Premium limits and payments. If my task touches them, ask me how far to go.
+**Note:** since 2026-12-06 the MVP includes the "Book & save" partner page (section 16.3): partner offers clearly labelled "Partner", booking through the partner's link (a commission per booking from the brands) and travel insurance (a percentage of every policy sold through the app; partner: Allianz-Tiriac). No agreement is signed yet: the prototype opens plain links and shows indicative prices. It still doesn't include in-app payments or the Free/Premium limits. If my task touches them, ask me how far to go.
 
 ## 14. Risks and fallback plans
 
@@ -372,6 +381,7 @@ The extras that bring users in (anonymous budget, anonymous vote, reminders) sta
 | Competitors already have the base features | The jury asks "what's new?" | The demo starts with the extras, not with chat and expenses |
 | Too many features for the time we have | Nothing gets finished well | The order P0 → P1 → P2 is followed strictly |
 | The AI extracts wrong places or prices | Wrong data in the plan | One-tap confirmation; a value the AI doesn't know stays null and is not shown at all (no "unknown" labels; team decision 2026-12-06) |
+| Phone numbers aren't verified (no SMS code in the prototype) | Someone could register another person's number and receive their invites | Invites only reveal a trip's name; after the hackathon: a one-time SMS code before a number is linked (added 2026-12-06) |
 | Anonymity is questioned | We lose our main argument | The rules in section 8, explained openly in the app |
 
 ## 15. Open decisions (the team decides; ask me, don't choose yourself)
@@ -388,3 +398,35 @@ The extras that bring users in (anonymous budget, anonymous vote, reminders) sta
 ---
 
 Now give your first reply as described in "How to work with me".
+
+## 16. Additions decided by the team on 2026-12-06 (P1, needed for the demo)
+
+### 16.1 Accounts with a phone number, invites by phone
+
+- **Account:** the first screen ("Create your account") asks for a name and a phone number. The phone is required in the app and optional in the API, so older sessions keep working; they see a card "Add your phone number so friends can invite you". No SMS verification in the prototype (a one-time code is on the roadmap; see section 14).
+- **Normalisation:** remove spaces, dashes, dots and parentheses; a leading `00` becomes `+`; a leading `0` (Romanian national format, e.g. `0722 123 456`) becomes `+40`. The result must match `^\+[1-9]\d{7,14}$`, otherwise HTTP 422 `invalid_phone`. A number already used by another account: HTTP 409 `phone_taken`.
+- **Invite:** any member enters a phone number on the trip screen ("Invite by phone number"). If an account has that number, the invite appears in that person's app within seconds ("Andrei invited you to Trip to Wien Xmas Market", Accept / Decline) and, with our own build, as a push notification. If nobody has it yet, the app offers "Send the link by SMS" (opens the phone's SMS app with the invite link); the invite waits and shows up as soon as an account registers that number.
+- **API:**
+  - `POST /auth/guest` `{name, phone?}`; `GET /me` and `PATCH /me` `{name?, phone?}` return `{id, name, phone}` (the phone only to its owner).
+  - `POST /trips/{id}/invites` `{phone}` (members only) → 201 `{id, status, registered, invite_url}`; the same phone again → 200 with the same invite (a declined one becomes pending again); a number that is already a member → 409 `already_member`.
+  - `GET /me/invites` → the pending invites for your phone: `[{id, trip: {id, name, destination, start_date, end_date}, invited_by: {id, name}, created_at}]`.
+  - `POST /invites/{id}/accept` → the trip's details (joins exactly like `/trips/join`, including `member_joined`); `POST /invites/{id}/decline` → 204. Only for the account whose phone matches; anyone else gets 404.
+- **Privacy:** a phone number never appears in trip details, member lists, live events or anyone else's responses. The inviter only sees what they typed.
+
+### 16.2 Chat AI assistant
+
+- The assistant watches every new chat message. When someone proposes a plan ("do u wanna go to the Albertina museum?", "let's go ice skating tonight", "should we book Café Sacher?"), it answers in the chat within seconds: "Sounds like something to vote on. Start a poll: "Going to the Albertina museum?"" with the buttons **Start poll** and **Not now**.
+- **Detection:** a cheap rule gate first (proposal phrases such as wanna / want to / should we / shall we / let's / how about / what about / anyone up for / we could, followed by go / visit / see / try / book / do / eat). Only messages that pass reach the LLM (the model chain of section 7, 6 s budget), which returns `{is_proposal, poll_question, place_name, options, confidence}`. Without the LLM, or when it fails, the rules build the question from the words after the verb ("Going to the Albertina museum?"). Confidence below 0.6: no proposal. No proposal when the trip already has an open poll or an open proposal with the same question.
+- **Storage:** an assistant message is a row of `messages` with `kind` = `assistant`, no `user_id`, and `payload` = `{"action": "poll", "question", "options": ["Yes", "No"], "status": "open" | "accepted" | "dismissed", "poll_id"}`. It goes out live as `message_created` like any message; its later changes as `message_updated` `{trip_id, message}`.
+- **API:** message objects gain `kind` and `payload`; `user` is null for the assistant. `POST /trips/{id}/messages/{message_id}/accept` creates the poll once (the proposal's question and options, deadline in 24 h, anonymous when the trip has at least 3 members, kind `activity`, silence rule `abstain`); a second tap returns the same poll; a dismissed proposal can't be accepted (409 `proposal_dismissed`). `POST /trips/{id}/messages/{message_id}/dismiss` closes the proposal for everyone.
+- **Privacy:** the LLM gets only the message text and the trip's destination: never a budget, never a voter.
+- **App:** assistant messages are a distinct card ("WeeVo AI") with the two buttons; once accepted, "Poll started" and "Open poll".
+
+### 16.3 "Book & save": partner offers
+
+- A page per trip with three sections: **Hotels**, **Activities** (including the ones that need a reservation) and **Travel insurance**.
+- Each offer: title, partner, short description, price per person in lei (an estimate, with a note such as "per person, 3 nights"; no price shown when unknown), a "Reservation needed" badge where it applies, the "Partner" label (paid placements are always marked, section 13) and a **Book** button that opens the partner's page.
+- **Budget fit:** "Fits everyone" when the price is within the group's anonymous cap (only once 3 budgets are set; the same rule as the suggestions, and the cap never leaves the server), and a private "Fits your budget" badge computed from the viewer's own budget, present only in that viewer's response. A switch "Only what fits everyone" hides the rest. Insurance has no fit badge.
+- **Data:** a curated partner catalogue for Vienna (hotels, activities, insurance) with indicative prices; other destinations get the partners' search links without prices. No LLM.
+- **API:** `GET /trips/{id}/offers` → `{ready, range_label, sections: [{kind: "stay" | "activity" | "insurance", title, offers: [{id, title, partner, description, price_ron, price_note, reservation_required, url, partner_label, fits_group, fits_you}]}]}` (`price_ron`, `price_note`, `fits_group` and `fits_you` may be null).
+- **Revenue:** see the note in section 13 (a commission per booking from the brands, a percentage of every travel-insurance policy).

@@ -109,3 +109,24 @@ export function errorMessage(error: unknown): string {
   if (error instanceof ApiError && MESSAGES[error.code]) return MESSAGES[error.code];
   return 'Something went wrong. Please try again.';
 }
+
+// --- accounts with a phone number and invites by phone (brief §16.1) ---
+export type Me = User & { phone?: string | null };
+export type InviteResult = { id: number; status: string; registered: boolean; invite_url: string };
+export type PendingInvite = {
+  id: number;
+  trip: { id: number; name: string; destination: string; start_date: string; end_date: string };
+  invited_by: User;
+  created_at: string;
+};
+
+export const accountEndpoints = {
+  createAccount: (name: string, phone?: string) =>
+    api<{ token: string; user: Me }>('/auth/guest', { method: 'POST', body: phone ? { name, phone } : { name } }),
+  savePhone: (phone: string) => api<Me>('/me', { method: 'PATCH', body: { phone } }),
+  myInvites: () => api<PendingInvite[]>('/me/invites'),
+  inviteByPhone: (tripId: number, phone: string) =>
+    api<InviteResult>(`/trips/${tripId}/invites`, { method: 'POST', body: { phone } }),
+  acceptInvite: (id: number) => api<TripDetail>(`/invites/${id}/accept`, { method: 'POST' }),
+  declineInvite: (id: number) => api<void>(`/invites/${id}/decline`, { method: 'POST' }),
+};

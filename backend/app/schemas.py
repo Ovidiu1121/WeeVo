@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, StringConstraints, model_validator
@@ -10,6 +10,8 @@ Role = Literal["owner", "member"]
 
 class GuestIn(BaseModel):
     name: Name
+    # Optional in the API so older sessions keep working; normalised by the router (brief §16.1).
+    phone: Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=40)] = None
 
 
 class UserOut(BaseModel):
@@ -17,13 +19,46 @@ class UserOut(BaseModel):
     name: str
 
 
+class MeOut(UserOut):
+    """The caller's own profile: the only response that carries a phone number."""
+
+    phone: str | None = None
+
+
 class GuestOut(BaseModel):
     token: str
-    user: UserOut
+    user: MeOut
 
 
 class MeUpdate(BaseModel):
-    name: Name
+    name: Name | None = None
+    phone: Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=40)] = None
+
+
+class InviteIn(BaseModel):
+    phone: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+
+
+class InviteOut(BaseModel):
+    id: int
+    status: str
+    registered: bool
+    invite_url: str
+
+
+class InviteTrip(BaseModel):
+    id: int
+    name: str
+    destination: str
+    start_date: date
+    end_date: date
+
+
+class PendingInvite(BaseModel):
+    id: int
+    trip: InviteTrip
+    invited_by: UserOut
+    created_at: datetime
 
 
 class PushTokenIn(BaseModel):

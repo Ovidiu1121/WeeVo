@@ -21,6 +21,8 @@ class DemoError(Exception):
 ERROR_HINTS = {
     "invalid_token": "the simulated session is unknown to the server (was the database reset?); run `join` again",
     "invite_code_not_found": "invite code not found",
+    "invalid_phone": "the phone number is not valid: use the international format, e.g. +40 722 123 456",
+    "already_member": "that phone number already belongs to a member of the trip",
     "trip_not_found": "trip not found, or the member is not in it",
     "budget_needs_three_members": "an anonymous budget needs at least 3 members",
     "poll_closed": "the poll is already closed",
@@ -70,6 +72,9 @@ class DemoApi:
 
     def join(self, token: str, invite_code: str) -> dict:
         return self._call("POST", "/trips/join", token, json={"invite_code": invite_code})
+
+    def invite_phone(self, token: str, trip_id: int, phone: str) -> dict:
+        return self._call("POST", f"/trips/{trip_id}/invites", token, json={"phone": phone})
 
     def trip(self, token: str, trip_id: int) -> dict:
         return self._call("GET", f"/trips/{trip_id}", token)

@@ -12,3 +12,11 @@ export const readMessages = (tripId: number, beforeId?: number) =>
 
 export const sendMessage = (tripId: number, text: string) =>
   api<ChatMessage>(`/trips/${tripId}/messages`, { method: 'POST', body: { text } });
+
+/** "Start poll": creates the proposed poll once and returns it (a second tap returns the same poll). */
+export const acceptProposal = (tripId: number, messageId: number) =>
+  api<{ id: number }>(`/trips/${tripId}/messages/${messageId}/accept`, { method: 'POST' });
+
+/** "Not now": closes the proposal for everyone. */
+export const dismissProposal = (tripId: number, messageId: number) =>
+  api<ChatMessage>(`/trips/${tripId}/messages/${messageId}/dismiss`, { method: 'POST' });

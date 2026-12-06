@@ -20,8 +20,10 @@ from sqlalchemy import (
     String,
     Text,
     Time,
+    UniqueConstraint,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -42,6 +44,8 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(40))
+    # Normalised "+40722123456" (brief §16.1). Shown only to its owner; matches invites by phone.
+    phone: Mapped[str | None] = mapped_column(String(20), unique=True)
     avatar_url: Mapped[str | None] = mapped_column(Text)
     push_token: Mapped[str | None] = mapped_column(Text)
     # SHA-256 of the guest access token. The token itself is never stored.
@@ -229,6 +233,24 @@ class Message(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     trip_id: Mapped[int] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"))
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # Empty for the AI assistant's messages (brief §16.2).
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     text: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(String(10), default="user", server_default="user")  # user / assistant
+    # The assistant's proposed action: {"action": "poll", "question", "options", "status", "poll_id"}.
+    payload: Mapped[dict | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class TripInvite(Base):
+    """An invite by phone number (brief §16.1). It reaches whoever has (or later registers) that number."""
+
+    __tablename__ = "trip_invites"
+    __table_args__ = (UniqueConstraint("trip_id", "phone"), Index("ix_trip_invites_phone", "phone"))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trip_id: Mapped[int] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"))
+    phone: Mapped[str] = mapped_column(String(20))
+    invited_by: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    status: Mapped[str] = mapped_column(String(10), default="pending", server_default="pending")
     created_at: Mapped[datetime] = created_at_column()

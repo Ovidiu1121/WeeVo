@@ -37,9 +37,10 @@ def test_members_send_and_read_messages(client, make_group, user_id):
     first = _send(client, trip, ana, "  Leaving early on the 19th?\n")
     second = _send(client, trip, bogdan, "Yes, at 7.")
 
-    assert set(first) == {"id", "trip_id", "user", "text", "created_at"}
+    assert set(first) == {"id", "trip_id", "user", "text", "kind", "payload", "created_at"}
     assert first["trip_id"] == trip["id"]
     assert first["user"] == {"id": user_id(ana), "name": "Ana"}
+    assert (first["kind"], first["payload"]) == ("user", None)
     assert first["text"] == "Leaving early on the 19th?"  # stripped
     assert datetime.fromisoformat(first["created_at"]).utcoffset() == timedelta(0)
 

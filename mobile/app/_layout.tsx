@@ -43,6 +43,7 @@ function Navigation() {
         <Stack.Screen name="join/[code]" options={{ title: 'Invite' }} />
         <Stack.Screen name="trip/[id]/index" options={{ title: '' }} />
         <Stack.Screen name="trip/[id]/feed" options={{ headerShown: false }} />
+        <Stack.Screen name="trip/[id]/offers" options={{ title: 'Book & save' }} />
       </Stack>
       {/* Links shared from TikTok into the app (chat feature). */}
       <IncomingShare />

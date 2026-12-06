@@ -1,14 +1,14 @@
 # Jury demo runbook (brief §12, 3–4 minutes)
 
-Four friends go to the Vienna Christmas markets, "Vienna, 19–22 Dec".
+Five friends go to the Vienna Christmas markets, "Trip to Wien Xmas Market" (19–22 Dec).
 
 | Who | Device | Name in the app |
 |---|---|---|
-| Presenter: the organiser | Phone A, on USB | **Ana** (use your own name and change it everywhere below) |
-| Second presenter: the member who "hasn't opened the app for 3 days" | Phone B, on USB | **Dana** |
-| Operator at the laptop: the two simulated friends | `app.demo` CLI | **Bogdan**, **Carla** |
+| Presenter | Phone A, on USB | **Ana** (use your own name and change it everywhere below) + her real phone number |
+| Second presenter: the member who "hasn't opened the app for 3 days" | Phone B, on USB | **Dana** + her real phone number |
+| Operator at the laptop: the three simulated friends. **Andrei** is the organiser who invites the presenters | `app.demo` CLI | **Andrei**, **Bogdan**, **Carla** |
 
-The CLI (`backend/app/demo.py`) drives the running backend over HTTP as Bogdan and Carla. Their sessions are
+The CLI (`backend/app/demo.py`) drives the running backend over HTTP as Andrei, Bogdan and Carla. Their sessions are
 saved in `backend/.demo_sessions.json`. That file holds tokens and isn't in `.gitignore` yet, so never commit
 it. Every command prints what happened in English and exits non-zero on errors.
 
@@ -55,9 +55,9 @@ Use `--base-url` for another backend. Make the font big: the jury may see this w
    adb -s <serial> reverse tcp:8081 tcp:8081    # Metro (not needed with the EAS build)
    ```
 7. **The app:** from PowerShell, `cd mobile; npx expo start`, then open `exp://127.0.0.1:8081` in Expo Go on both phones
-   (or install our EAS build). On each phone, enter the name (Ana / Dana) and stop on "My trips".
+   (or install our EAS build). On each phone, on "Create your account", enter the name (Ana / Dana) **and the phone number** (the one you will give the operator in step 2) and stop on "My trips". Check that "Invitations" is empty.
    Allow notifications, sound on, Do Not Disturb off, screen timeout ≥ 10 min.
-8. **Rehearse once without phones** (section 4), then run `demo reset-demo --yes` again, restart the backend, and enter the names on the phones again.
+8. **Rehearse once without phones** (section 4), then run `demo reset-demo --yes` again, restart the backend, and create the two accounts (name + phone) on the phones again.
 9. **Phone A's clipboard** for step 4: a TikTok link and a text the AI understands. For example:
    `Look, the Schönbrunn market! Mulled wine 5€, shall we go? https://www.tiktok.com/@romina_munteanu/video/7709184571949993238`
    (`demo clips` lists every playable video with its full link).
@@ -70,16 +70,18 @@ Times are cumulative. **Bold** lines are what the operator types, at the moment 
 Show the screenshot of the WhatsApp group with 200 unread messages. "Anyone who has organized a group trip knows what this looks like."
 
 ### Step 2: create and invite (0:15–0:35)
-- Phone A: **New trip**. Name `Vienna, 19–22 Dec`, Destination `Vienna`, Start 19.12.2026, End 22.12.2026, then **Create trip**. The invite code is on screen; say it aloud.
-- Phone B: **Join with a code**, type the code, **Join trip**. Dana stays on the trip screen until step 6.
-- Operator, right after Dana is in:
-  **`demo join <CODE> --names "Bogdan,Carla"`**
-  Phone A shows live that Bogdan and Carla joined (4 members).
+- Both phones already have an account with their phone number (section 1.7). The presenter says: "A friend invites me by my phone number."
+- Operator, with the presenters' two numbers (any format, e.g. `0722 123 456` or `+40 722 123 456`):
+  **`demo invite-me --phone "<Ana's number>" --phone "<Dana's number>"`**
+  Andrei creates "Trip to Wien Xmas Market" (Vienna, 19–22 Dec 2026), invites both numbers, and Bogdan and Carla join it by its code.
+- Phones A and B: within 5 seconds "My trips" shows **Invitations**: "Andrei invited you to Trip to Wien Xmas Market". Tap **Accept**: the trip opens.
+  Dana stays on the trip screen until step 6. Phone A shows live that the others joined (5 members).
+- Optional: on phone A, **Invite by phone number** with a number that has no account shows "Not on WeeVo yet" and **Send the link by SMS**.
 
 ### Step 3: anonymous budget (0:35–1:15)
 - Phones A and B: in "Anonymous budget" type an amount (e.g. 1200 and 1000), then **Save my budget**.
-- Operator: **`demo budgets --amounts 900,1500`** (Bogdan 900, Carla 1500).
-  Output: `4/4 budgets set; group: under 1,000 lei/person`. The phones show "4/4 budgets set".
+- Operator: **`demo budgets --amounts 900,1500,1100`** (Andrei 900, Bogdan 1500, Carla 1100).
+  Output: `5/5 budgets set; group: under 1,000 lei/person`. The phones show "5/5 budgets set".
 - Phone A: **View suggestions**: the stays fit everyone's budget. "Nobody had to say how much they have."
   Optional: pick 2 and tap **Make it a vote** (a 24-hour poll that Dana will find in "What you missed" as still open).
 
@@ -97,18 +99,18 @@ Show the screenshot of the WhatsApp group with 200 unread messages. "Anyone who 
 ### Step 5: anonymous vote with a deadline (2:15–2:55)
 - Phone A: **View polls** → "Albertina Museum, yes or no?". Vote **Yes**. "The result is anonymous: only the totals show."
 - Operator: **`demo vote-all --option Yes --poll <id>`** (the id `demo poll` printed in step 4; without `--poll` it takes the
-  newest open poll, which is the wrong one if the presenter made another poll meanwhile) → `3/4 voted; 1 haven't yet`.
+  newest open poll, which is the wrong one if the presenter made another poll meanwhile) → `4/5 voted; 1 haven't yet`.
 - Phone B (Dana) does **not** vote. At about 1:00, 1:30 and 1:48 after the poll started, the app reminds her ("Time to vote"). Show the banner.
   Phone A may get the first reminder too, if Ana hasn't voted yet. That's fine.
 - At 2:00 the poll closes by itself. The totals appear, and "Albertina Museum" goes into the itinerary because Yes won.
 - Operator, during this step (Dana's summary needs these before step 6):
-  **`demo expense --as Bogdan "Accommodation" 1200 --split equal`** (Dana now owes 300 lei)
+  **`demo expense --as Bogdan "Accommodation" 1200 --split equal`** (Dana now owes 240 lei)
   **`demo plan --as Carla "Christkindlmarkt am Rathausplatz" --day 2026-12-19 --time 18:00`** (for "Tomorrow")
   **`demo away --name Dana --days 3`** (Dana "hasn't opened the app since 3 days ago")
 
 ### Step 6: "What you missed" (2:55–3:25)
 - Phone B: back to "My trips", then tap the trip. At the top: **What you missed**, since 3 days ago:
-  what was decided (Albertina Museum: Yes), how much she owes (300 lei), what she still has to vote on, and "Tomorrow, 19 Dec: Christkindlmarkt am Rathausplatz at 18:00".
+  what was decided (Albertina Museum: Yes), how much she owes (240 lei), what she still has to vote on, and "Tomorrow, 19 Dec: Christkindlmarkt am Rathausplatz at 18:00".
 - Don't tap **Got it** before this moment. Tapping it ends the summary.
 
 ### Step 7: closing (3:25–3:45)
@@ -120,10 +122,11 @@ Show the screenshot of the WhatsApp group with 200 unread messages. "Anyone who 
 
 | Moment | What can go wrong | Do this |
 |---|---|---|
-| Step 2 | Wrong code, or the CLI says `invite_code_not_found` | Read the code again from phone A. `demo status` shows the trip the CLI is in. |
+| Step 2 | The invite doesn't show on a phone | Check that the number typed in `invite-me` is the one in that phone's account (the CLI says "no account yet" otherwise). Pull down on "My trips" to refresh. A wrong number: `invalid_phone` (use the international format). Both: run `invite-me` again, it creates a new trip. |
+| Step 2 | `phone_taken` when creating an account | Another account (a rehearsal) already has that number: `demo reset-demo --yes`, restart the backend. |
 | Step 2 | `The backend does not answer` | Start uvicorn (section 1.4), or check `--base-url`. |
 | Step 2 | A phone doesn't reach the backend | Run `adb -s <serial> reverse tcp:8000 tcp:8000` again (it's lost when the cable is unplugged). |
-| Step 3 | `budget_needs_three_members` | The CLI members haven't joined yet. Run `demo join` first. |
+| Step 3 | `budget_needs_three_members` | The CLI members haven't joined yet. Run `demo invite-me` first. |
 | Step 3 | Suggestions are slow or the LLM is down | After about 8 s they fall back to the curated list by themselves. Keep talking about the "under X lei" range. |
 | Step 4 | The TikTok player fails or freezes | The clip's card stays, with place, price, 👍/👎 and **Open in TikTok** / **Retry**. Swipe on: the point is the extracted place and the vote, not playback. |
 | Step 4 | No share from TikTok | Paste the link into the chat (as above), or the operator sends it: `demo chat --as Bogdan "Let's go to Schönbrunn, mulled wine 5€" --clip 1`. |
@@ -161,6 +164,8 @@ demo away --name Dana --days 3
 demo status
 demo digest --as Dana --today 2026-12-18
 ```
+
+To rehearse the phone invite alone, create an account with a phone number (e.g. `curl -X POST http://localhost:8000/auth/guest -H "Content-Type: application/json" -d '{"name":"Dana","phone":"0722123456"}'`), run `demo invite-me --phone 0722123456`, and the invite is returned by `GET /me/invites` for Dana.
 
 ## 5. Known gaps (for the team)
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { asMessage, chatRows, localClock, localDay, mergeMessages, previewText } from '../src/features/chat/chatText.ts';
+import { asMessage, chatRows, isAssistant, localClock, localDay, mergeMessages, previewText } from '../src/features/chat/chatText.ts';
 
 const ANA = { id: 1, name: 'Ana' };
 const BOGDAN = { id: 2, name: 'Bogdan' };
@@ -65,4 +65,28 @@ test('previewText says You for own messages and shortens long ones', () => {
   assert.equal(previewText(message(1, ANA, 'See you\n  at 5'), BOGDAN.id), 'Ana: See you at 5');
   const long = previewText(message(1, ANA, 'x'.repeat(100)), BOGDAN.id, 10);
   assert.equal(long, `Ana: ${'x'.repeat(9)}…`);
+});
+
+const CARD = {
+  id: 9,
+  trip_id: 7,
+  user: null,
+  kind: 'assistant',
+  text: 'Sounds like something to vote on. Start a poll: "Going ice skating?"',
+  payload: { action: 'poll', question: 'Going ice skating?', options: ['Yes', 'No'], status: 'open', poll_id: null },
+  created_at: at(2026, 12, 5, 11, 0),
+};
+
+test('assistant messages have no user and are still well-formed', () => {
+  assert.equal(asMessage(CARD), CARD);
+  assert.equal(isAssistant(CARD), true);
+  assert.equal(isAssistant(message(1, ANA, 'Hi')), false);
+  assert.equal(asMessage({ ...CARD, kind: 'user' }), null);
+});
+
+test('chatRows and previewText cope with the assistant card', () => {
+  const rows = chatRows([message(1, ANA, 'Let us go skating'), CARD], ANA.id);
+  assert.equal(rows[1].mine, false);
+  assert.equal(rows[1].showName, false);
+  assert.equal(previewText(CARD, ANA.id).startsWith('WeeVo AI: '), true);
 });

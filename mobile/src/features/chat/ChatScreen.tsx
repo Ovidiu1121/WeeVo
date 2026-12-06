@@ -11,8 +11,8 @@ import { colors } from '../../theme';
 import { findTikTokUrl } from '../../tiktok';
 import { Button, ErrorText, Muted } from '../../ui';
 import { chatDayLabel } from '../itinerary/planText';
-import { messagesKey, readMessages, sendMessage } from './api';
-import { chatRows, localClock, mergeMessages, PAGE_SIZE, type ChatMessage, type ChatRow } from './chatText';
+import { acceptProposal, dismissProposal, messagesKey, readMessages, sendMessage } from './api';
+import { chatRows, isAssistant, localClock, mergeMessages, PAGE_SIZE, type ChatMessage, type ChatRow } from './chatText';
 import { MAX_DRAFT_LENGTH, withDraft } from './shareText';
 import { useMessages } from './useMessages';
 import { useRefetchOnFocus } from './useRefetchOnFocus';
@@ -136,12 +136,20 @@ export function ChatScreen({ tripId, incomingDraft = '' }: { tripId: number; inc
 
 function MessageRow({ row, tripId, today }: { row: ChatRow; tripId: number; today: string }) {
   const { message, mine } = row;
+  if (isAssistant(message)) {
+    return (
+      <View>
+        {row.newDay && <Text style={local.day}>{chatDayLabel(row.newDay, today)}</Text>}
+        <AssistantCard message={message} tripId={tripId} />
+      </View>
+    );
+  }
   const hasClip = findTikTokUrl(message.text) !== null;
   return (
     <View>
       {row.newDay && <Text style={local.day}>{chatDayLabel(row.newDay, today)}</Text>}
       <View style={[local.bubbleWrap, mine ? local.mineWrap : local.theirsWrap]}>
-        {row.showName && <Text style={local.name}>{message.user.name}</Text>}
+        {row.showName && <Text style={local.name}>{message.user?.name}</Text>}
         <View style={[local.bubble, mine ? local.mine : local.theirs]}>
           <Text selectable style={[local.text, mine && local.mineText]}>{message.text}</Text>
           <View style={local.meta}>
@@ -164,7 +172,63 @@ function MessageRow({ row, tripId, today }: { row: ChatRow; tripId: number; toda
   );
 }
 
+/** The AI assistant's card (brief 16.2): the proposal with "Start poll" / "Not now"; once accepted "Poll started". */
+function AssistantCard({ message, tripId }: { message: ChatMessage; tripId: number }) {
+  const client = useQueryClient();
+  const payload = message.payload;
+  const status = payload?.status ?? 'open';
+  const patch = (change: Partial<NonNullable<ChatMessage['payload']>>) =>
+    client.setQueryData<ChatMessage[]>(messagesKey(tripId), old =>
+      old?.map(m => (m.id === message.id && m.payload ? { ...m, payload: { ...m.payload, ...change } } : m))
+    );
+  const start = useMutation({
+    mutationFn: () => acceptProposal(tripId, message.id),
+    onSuccess: poll => patch({ status: 'accepted', poll_id: poll.id }),
+  });
+  const dismiss = useMutation({
+    mutationFn: () => dismissProposal(tripId, message.id),
+    onSuccess: () => patch({ status: 'dismissed' }),
+  });
+  if (status === 'dismissed') return <Text style={local.dismissed}>WeeVo AI: poll proposal dismissed</Text>;
+  const pollId = payload?.poll_id ?? null;
+  return (
+    <View style={local.card}>
+      <Text style={local.cardLabel}>WeeVo AI</Text>
+      <Text selectable style={local.cardText}>{message.text}</Text>
+      {status === 'accepted' ? (
+        <View style={local.cardButtons}>
+          <Text style={local.started}>Poll started</Text>
+          {pollId !== null && (
+            <View style={local.cardButton}>
+              <Button title="Open poll" variant="secondary" onPress={() => router.push(`/trip/${tripId}/polls/${pollId}`)} />
+            </View>
+          )}
+        </View>
+      ) : (
+        <>
+          {(start.isError || dismiss.isError) && <ErrorText>{errorMessage(start.error ?? dismiss.error)}</ErrorText>}
+          <View style={local.cardButtons}>
+            <View style={local.cardButton}>
+              <Button title="Start poll" busy={start.isPending} onPress={() => start.mutate()} />
+            </View>
+            <View style={local.cardButton}>
+              <Button title="Not now" variant="secondary" busy={dismiss.isPending} onPress={() => dismiss.mutate()} />
+            </View>
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
 const local = StyleSheet.create({
+  card: { alignSelf: 'stretch', backgroundColor: colors.card, borderColor: colors.accent, borderWidth: 2, borderRadius: 18, padding: 14, gap: 8, marginVertical: 4 },
+  cardLabel: { color: colors.muted, fontSize: 13, fontWeight: '700' },
+  cardText: { color: colors.ink, fontSize: 16, lineHeight: 22 },
+  cardButtons: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cardButton: { flex: 1 },
+  started: { flex: 1, color: colors.ink, fontSize: 15, fontWeight: '700' },
+  dismissed: { alignSelf: 'center', color: colors.muted, fontSize: 13, marginVertical: 4 },
   screen: { flex: 1, backgroundColor: colors.paper },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, gap: 12 },
   list: { paddingHorizontal: 12, paddingVertical: 12, gap: 6 },

@@ -3,6 +3,8 @@ import { router } from 'expo-router';
 import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { endpoints, errorMessage, type TripSummary } from '../src/api';
 import { formatDateRange } from '../src/dates';
+import { AddPhoneCard } from '../src/features/invites/AddPhoneCard';
+import { InvitesSection } from '../src/features/invites/InvitesSection';
 import { useSession } from '../src/session';
 import { membersLabel } from '../src/text';
 import { colors } from '../src/theme';
@@ -15,6 +17,8 @@ export default function MyTrips() {
   return (
     <Screen refreshControl={<RefreshControl refreshing={trips.isRefetching} onRefresh={() => void trips.refetch()} />}>
       <Heading>Hi, {session?.user.name}!</Heading>
+      <InvitesSection />
+      <AddPhoneCard />
       {trips.isPending && <Muted>Loading…</Muted>}
       {trips.error && <ErrorText>{errorMessage(trips.error)}</ErrorText>}
       {trips.data?.length === 0 && (

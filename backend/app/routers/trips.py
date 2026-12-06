@@ -77,13 +77,9 @@ async def create_trip(body: TripIn, request: Request, session: SessionDep, user:
     raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "invite_code_collision")
 
 
-@router.post("/trips/join", response_model=TripDetail)
-async def join_trip(body: JoinIn, request: Request, session: SessionDep, user: UserDep) -> TripDetail:
-    user_id, user_name = user.id, user.name
-    trip = await session.scalar(select(Trip).where(Trip.invite_code == body.invite_code.replace(" ", "")))
-    if trip is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "invite_code_not_found")
-
+async def join_as_member(request: Request, session: AsyncSession, trip: Trip, user_id: int, user_name: str) -> TripDetail:
+    """Adds the user to the trip as a member and tells the open apps; joining again changes nothing.
+    Shared by /trips/join and accepting an invite by phone."""
     member = await session.get(TripMember, (trip.id, user_id))
     if member is not None:  # already in: joining again changes nothing
         return await trip_detail(request, session, trip, member.role)
@@ -96,6 +92,15 @@ async def join_trip(body: JoinIn, request: Request, session: SessionDep, user: U
         {"type": "member_joined", "trip_id": trip.id, "member_count": detail.member_count, "name": user_name},
     )
     return detail
+
+
+@router.post("/trips/join", response_model=TripDetail)
+async def join_trip(body: JoinIn, request: Request, session: SessionDep, user: UserDep) -> TripDetail:
+    user_id, user_name = user.id, user.name
+    trip = await session.scalar(select(Trip).where(Trip.invite_code == body.invite_code.replace(" ", "")))
+    if trip is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "invite_code_not_found")
+    return await join_as_member(request, session, trip, user_id, user_name)
 
 
 @router.get("/trips", response_model=list[TripSummary])

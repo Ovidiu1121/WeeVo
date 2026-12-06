@@ -146,7 +146,12 @@ async def collect_facts(
     new_messages = await count(
         select(func.count())
         .select_from(Message)
-        .where(Message.trip_id == trip_id, Message.created_at > since, Message.user_id != user_id)
+        .where(
+            Message.trip_id == trip_id,
+            Message.kind == "user",  # the AI assistant's cards are nobody's message
+            Message.created_at > since,
+            Message.user_id.is_distinct_from(user_id),
+        )
     )
     new_feed_items = await count(
         select(func.count())

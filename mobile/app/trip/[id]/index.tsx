@@ -10,7 +10,9 @@ import { DigestCard } from '../../../src/features/digest/DigestCard';
 import { handleFeatureEvent } from '../../../src/features/events';
 import { ExpensesCard } from '../../../src/features/expenses/ExpensesCard';
 import { FeedCard } from '../../../src/features/feed/FeedCard';
+import { InviteByPhoneCard } from '../../../src/features/invites/InviteByPhoneCard';
 import { ItineraryCard } from '../../../src/features/itinerary/ItineraryCard';
+import { OffersCard } from '../../../src/features/offers/OffersCard';
 import { PollsCard } from '../../../src/features/polls/PollsCard';
 import { SuggestionsCard } from '../../../src/features/suggestions/SuggestionsCard';
 import { useTripLive } from '../../../src/live';
@@ -63,6 +65,7 @@ export default function TripScreen() {
       {notice && <Notice>{notice}</Notice>}
       <DigestCard trip={data} />
       <InviteCard trip={data} />
+      <InviteByPhoneCard trip={data} />
       <Card>
         <Text style={local.cardTitle}>{membersLabel(data.member_count)}</Text>
         {data.members.map(member => (
@@ -76,6 +79,7 @@ export default function TripScreen() {
       {/* One section per feature, each owned by its own folder in src/features/. */}
       <BudgetCard trip={data} />
       <SuggestionsCard trip={data} />
+      <OffersCard tripId={data.id} />
       <ChatCard trip={data} />
       <FeedCard trip={data} />
       <PollsCard trip={data} />

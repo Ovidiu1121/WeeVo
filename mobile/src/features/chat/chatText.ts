@@ -4,10 +4,27 @@
 export type ChatMessage = {
   id: number;
   trip_id: number;
-  user: { id: number; name: string };
+  /** Null for the AI assistant's messages. */
+  user: { id: number; name: string } | null;
   text: string;
+  kind?: 'user' | 'assistant';
+  /** The assistant's proposed poll (brief 16.2). */
+  payload?: ProposalPayload | null;
   created_at: string;
 };
+
+export type ProposalPayload = {
+  action: 'poll';
+  question: string;
+  options: string[];
+  status: 'open' | 'accepted' | 'dismissed';
+  poll_id: number | null;
+};
+
+/** True for the assistant's cards. */
+export function isAssistant(message: ChatMessage): boolean {
+  return message.kind === 'assistant' || message.user === null;
+}
 
 /** How many messages one page of GET /trips/{id}/messages returns. */
 export const PAGE_SIZE = 50;
@@ -23,17 +40,19 @@ export function mergeMessages(...lists: ChatMessage[][]): ChatMessage[] {
 export function asMessage(value: unknown): ChatMessage | null {
   if (typeof value !== 'object' || value === null) return null;
   const message = value as Partial<ChatMessage>;
-  const user = message.user as Partial<ChatMessage['user']> | undefined;
+  const user = message.user;
   if (
     typeof message.id !== 'number' ||
     typeof message.trip_id !== 'number' ||
     typeof message.text !== 'string' ||
-    typeof message.created_at !== 'string' ||
-    typeof user?.id !== 'number' ||
-    typeof user.name !== 'string'
+    typeof message.created_at !== 'string'
   ) {
     return null;
   }
+  if (user === null) return message.kind === 'assistant' || message.kind === undefined ? (message as ChatMessage) : null;
+  if (typeof user !== 'object' || user === undefined) return null;
+  const person = user as Partial<{ id: number; name: string }>;
+  if (typeof person.id !== 'number' || typeof person.name !== 'string') return null;
   return message as ChatMessage;
 }
 
@@ -66,14 +85,15 @@ export function chatRows(messages: ChatMessage[], myId: number): ChatRow[] {
     const previous = index > 0 ? messages[index - 1] : null;
     const day = localDay(message.created_at);
     const newDay = previous === null || localDay(previous.created_at) !== day ? day : null;
-    const mine = message.user.id === myId;
-    return { message, mine, newDay, showName: !mine && (newDay !== null || previous?.user.id !== message.user.id) };
+    const mine = message.user !== null && message.user.id === myId;
+    const sender = message.user?.id ?? null;
+    return { message, mine, newDay, showName: !mine && sender !== null && (newDay !== null || (previous?.user?.id ?? null) !== sender) };
   });
 }
 
 /** Last-message line of the trip screen card: "You: …" or "Ana: …", shortened to one line. */
 export function previewText(message: ChatMessage, myId: number, max = 80): string {
-  const who = message.user.id === myId ? 'You' : message.user.name;
+  const who = message.user === null ? 'WeeVo AI' : message.user.id === myId ? 'You' : message.user.name;
   const text = message.text.replace(/\s+/g, ' ').trim();
   const short = text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
   return `${who}: ${short}`;

@@ -2,7 +2,8 @@
 
 Run from backend/ (see DEMO.md at the repo root for the full runbook):
 
-    uv run python -m app.demo join K7M3QX --names "Bogdan,Carla"
+    uv run python -m app.demo invite-me --phone "0722 123 456"   # Andrei creates the trip and invites the phone(s)
+    uv run python -m app.demo join K7M3QX --names "Bogdan,Carla"   # (rehearsal: when the trip comes from `new-trip`)
     uv run python -m app.demo budgets --amounts 900,1500
     uv run python -m app.demo chat-sample
     uv run python -m app.demo chat --as Bogdan "Let's go to Spittelberg, the punch is 6€" --clip 3
@@ -36,6 +37,7 @@ from pathlib import Path
 import httpx
 
 from .demo_api import DemoApi, DemoError
+from .phone import normalize_phone
 from .demo_db import DbRunner, database_name, database_runner, mark_away, name_key, reset_and_seed
 from .seed_feed import default_clips_path, parse_lines
 
@@ -45,6 +47,10 @@ DEFAULT_LINKS = BACKEND_DIR / "seed" / "vienna_links.txt"
 DEFAULT_BASE_URL = "http://127.0.0.1:8000"  # not localhost: on Windows that tries IPv6 first (+2 s per command)
 
 DEMO_TRIP = {"name": "Vienna, 19–22 Dec", "destination": "Vienna", "start_date": "2026-12-19", "end_date": "2026-12-22"}
+
+# `invite-me`: Andrei (simulated) creates this trip and invites the presenters' phone numbers (brief §16.1).
+INVITE_TRIP = DEMO_TRIP | {"name": "Trip to Wien Xmas Market"}
+INVITE_ORGANISER = "Andrei"
 
 # Chat messages for `chat-sample`: realistic English text that names a place and a price, so the AI extraction
 # (or its rules, without Gemini) fills the clip's place and "How much?" live. Each goes with a clip of the
@@ -315,6 +321,31 @@ def cmd_join(ctx: Context) -> None:
     ctx.out(f"     Trip {trip['id']}, members: {members}")
 
 
+def cmd_invite_me(ctx: Context) -> None:
+    """Andrei creates the trip and invites the phone number(s); Bogdan and Carla join it by its code.
+    The trip becomes "the demo trip" of every other command, like after `new-trip` + `join`."""
+    invalid = [phone for phone in ctx.args.phone if normalize_phone(phone) is None]
+    if invalid:  # checked before the trip exists, so a typo doesn't leave an extra trip behind
+        raise DemoError(f"not a valid phone number: {', '.join(invalid)} (write 0722 123 456 or +40 722 123 456)")
+    organiser = _ensure_guest(ctx, ctx.args.as_, role="owner")
+    trip = ctx.api.create_trip(organiser.token, INVITE_TRIP)
+    organiser.role, organiser.trip_id = "owner", trip["id"]
+    _remember_trip(ctx, trip)
+    ctx.out(f"[ok] {organiser.name} created \"{trip['name']}\" (trip {trip['id']}). Invite code: {trip['invite_code']}")
+    for phone in ctx.args.phone:
+        invite = ctx.api.invite_phone(organiser.token, trip["id"], phone)
+        if invite["registered"]:
+            ctx.out(f"[ok] {organiser.name} invited {phone}: the invite is on that phone now (Accept / Decline)")
+        else:
+            ctx.out(f"[warn] {phone} has no account yet: the invite waits and shows up when an account with this number exists")
+    for name in ("Bogdan", "Carla"):
+        guest = _ensure_guest(ctx, name)
+        joined = ctx.api.join(guest.token, trip["invite_code"])
+        guest.role, guest.trip_id = "member", joined["id"]
+        ctx.out(f"[ok] {guest.name} joined \"{joined['name']}\" ({joined['member_count']} members)")
+    ctx.save()
+
+
 def cmd_budgets(ctx: Context) -> None:
     trip_id = ctx.state.require_trip()
     amounts = parse_amounts(ctx.args.amounts)
@@ -534,6 +565,7 @@ def cmd_reset_demo(ctx: Context) -> None:
 COMMANDS: dict[str, Callable[[Context], None]] = {
     "new-trip": cmd_new_trip,
     "join": cmd_join,
+    "invite-me": cmd_invite_me,
     "budgets": cmd_budgets,
     "chat": cmd_chat,
     "chat-sample": cmd_chat_sample,
@@ -578,6 +610,10 @@ def build_parser() -> argparse.ArgumentParser:
     p = command("join", "create the simulated guests and join them to the trip")
     p.add_argument("code", help="the invite code shown on the organiser's phone")
     p.add_argument("--names", required=True, help='e.g. "Bogdan,Carla"')
+
+    p = command("invite-me", "Andrei creates the trip, invites the phone number(s), Bogdan and Carla join")
+    p.add_argument("--phone", action="append", required=True, metavar="NUMBER", help="repeat for a second phone")
+    p.add_argument("--as", dest="as_", default=INVITE_ORGANISER, metavar="NAME", help=f"default {INVITE_ORGANISER}")
 
     p = command("budgets", "the simulated members set their secret budgets (lei)")
     p.add_argument("--amounts", required=True, help="one per simulated member, in order, e.g. 900,1500")
