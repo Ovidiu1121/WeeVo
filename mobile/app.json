@@ -32,6 +32,17 @@
           "defaultChannel": "poll-reminders"
         }
       ]
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "67970b5e-15f0-4450-9552-e6fed477bbb4"
+      }
+    },
+    "owner": "weevo"
   }
 }

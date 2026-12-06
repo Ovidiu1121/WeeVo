@@ -2,6 +2,10 @@
 
 Read `Group_trip_app_prompt_final.md` (the team's spec, the source of truth) and `PROGRESS.md` (state and decisions) before changing anything.
 
+To run the app on a phone (backend, Postgres, adb, Metro, our EAS build, the demo CLI), follow **"Quick start" in `PROGRESS.md` §5 "How to run"** step by step: it is the tested sequence, with the known gotchas. The jury demo itself is scripted in `DEMO.md`.
+
+Everything in the repo is in English (UI texts, code, comments, docs, tests); unknown values are never shown in the app. See the brief, rule 4.
+
 ## Git: work only on `main`
 
 - **All work happens on the `main` branch.** Do not create branches (`feature/*`, `wip/*`, `t2/*`, ...), worktrees or forks of the repo, and don't leave work parked on one.

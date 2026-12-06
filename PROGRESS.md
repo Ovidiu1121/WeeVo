@@ -1,7 +1,7 @@
 # PROGRESS: group trip app (PoliHack Cluj)
 
 Last updated: 2026-12-05 (Saturday night). Judging: Sunday 2026-12-06.
-Status (2026-12-06, night): **The TikTok feed plays on a real phone (Expo Go): the player page is loaded directly, see step 1. The 38 seeded Vienna clips now carry what their TikTok captions say (read by hand, in `backend/seed/vienna_clips.json`): an English summary each, a place with a map point for 25, a price for the 6 whose caption states one. The seed uses them without AI or network, so `demo reset-demo --yes --offline` gives the same rich feed every time. Next: our own build with EAS (development profile: the design changes later need no rebuild), then the team's final design, then a full rehearsal on two phones.**
+Status (2026-12-06, night): **Our own development build (EAS, organization `weevo`) runs on Venci's phone; §5 "Quick start" is the tested way to run everything. Next: the team's final design, then a full rehearsal on two phones. The TikTok feed plays on a real phone (Expo Go): the player page is loaded directly, see step 1. The 38 seeded Vienna clips now carry what their TikTok captions say (read by hand, in `backend/seed/vienna_clips.json`): an English summary each, a place with a map point for 25, a price for the 6 whose caption states one. The seed uses them without AI or network, so `demo reset-demo --yes --offline` gives the same rich feed every time. Next: our own build with EAS (development profile: the design changes later need no rebuild), then the team's final design, then a full rehearsal on two phones.**
 
 Previous status (2026-12-06, later): **Built the team's three additions (brief §16): accounts with a phone number and invites by phone (`demo invite-me --phone <number>`: Andrei invites the presenters to "Trip to Wien Xmas Market"), the chat AI assistant ("do u wanna go to the X museum?" → "Start a poll" in real time; works with the AI off too), and the "Book & save" partner page (hotels, activities with reservation, Allianz-Tiriac insurance; "Fits everyone" + private "Fits your budget"). Checked: 350 backend tests, 94 app unit tests, typecheck clean, Android bundle builds. New columns: run `python -m app.manage reset` (or `demo reset-demo --yes`) once after pulling. Next: the final design, a thorough test on the phones, then the EAS build.**
 
@@ -141,7 +141,7 @@ Each step is one vertical slice (backend + app + tests), tried on a phone before
 - [ ] The final design (the team is preparing it), then a thorough test on the phones.
 - [ ] The database gets new columns (`users.phone`, `messages.kind/payload`, table `trip_invites`): after pulling, run `python -m app.manage reset` (or `demo reset-demo --yes`) once.
 
-**Step 10. Our own build with EAS** (push notifications on the phones), after the app is demo-ready.
+**Step 10. Our own build with EAS:** done 2026-12-06 (development build, organization `weevo`, installed on Venci's phone; see §5). Still optional: the Firebase step for real push.
 
 **Step 11. P2, only if time is left:** AI extraction of expenses and tasks from the chat, fuel per kilometre, Revolut link.
 
@@ -152,6 +152,55 @@ Each step is one vertical slice (backend + app + tests), tried on a phone before
 - AI: one backend module; prompts in English, user-facing text in Romanian; every output carries `confidence`; the provider can be swapped.
 
 ## 5. How to run
+
+### Quick start: the app on a real phone (tested 2026-12-06 on Windows + an Android phone over USB)
+
+This is the exact sequence that works. Three terminals (PowerShell; VS Code terminals are fine), all from the repo root.
+
+**Terminal 1: Postgres + backend**
+```powershell
+# Postgres (portable, in %LOCALAPPDATA%\weevo-postgres; needed after every reboot; "another server might be running" = already up)
+& "$env:LOCALAPPDATA\weevo-postgres\pgsql\bin\pg_ctl.exe" -D "$env:LOCALAPPDATA\weevo-postgres\data" -l "$env:LOCALAPPDATA\weevo-postgres\postgres.log" start
+cd backend
+.venv\Scripts\python -m app.demo reset-demo --yes --offline   # wipes ALL data, recreates the tables, seeds the 38 Vienna clips
+.venv\Scripts\python -m uvicorn app.main:app --port 8000      # leave it running; http://localhost:8000/health → {"ok":true}
+```
+- Run `reset-demo` again after pulling a change to `backend/app/models.py` (new columns), and before every rehearsal. It deletes every account, so everyone creates theirs again in the app.
+- No `uv` on PATH? Use `.venv\Scripts\python -m ...` as above (or `python -m uv run ...`). First time on a laptop: `uv sync` in `backend/` creates `.venv`; copy `.env.example` to `.env` and put the team's `GEMINI_API_KEY` in it (never commit it).
+
+**Terminal 2: the phone + Metro**
+```powershell
+# Only in a NEW VS Code terminal: VS Code keeps an old PATH, so adb (winget) isn't found until this line runs.
+$env:Path = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User")
+adb devices                      # the phone must say "device" (not "unauthorized": unlock it, allow USB debugging)
+adb reverse tcp:8000 tcp:8000    # phone → backend; REDO after replugging the phone or restarting adb/Metro
+adb reverse tcp:8081 tcp:8081    # phone → Metro
+cd mobile
+npx expo start --localhost       # our own build (below). In Expo Go instead: npx expo start --go --localhost
+```
+Then press `a` (opens the app on the phone). After code changes the app refreshes itself; if it shows old screens, press `r`.
+- `--localhost` matters: over Wi-Fi the phone often can't reach the laptop (firewall). Over USB everything goes through `adb reverse`.
+- "Can't reach the server" in the app = `adb reverse tcp:8000 tcp:8000` is missing (check with `adb reverse --list`) or the backend isn't running.
+- `mobile/.env` (gitignored, create it): `EXPO_PUBLIC_API_URL=http://localhost:8000` and `EXPO_PUBLIC_DEMO_TODAY=2026-12-18` (makes "What you missed" say "Tomorrow, 19 Dec"). Restart Metro after changing it.
+
+**Terminal 3: the simulated friends (demo CLI, see `DEMO.md`)**
+```powershell
+cd backend
+.venv\Scripts\python -m app.demo invite-me --phone 07xx xxx xxx   # Andrei creates "Trip to Wien Xmas Market" and invites that number
+.venv\Scripts\python -m app.demo budgets --amounts 900,1500,1100  # Andrei, Bogdan, Carla set budgets in secret
+.venv\Scripts\python -m app.demo --help                           # every other command
+```
+- Create the account in the app first (name + phone), with the same number. Phone format: `0722 123 456` or `+40 722 123 456` (a leading 0 = Romania; other countries need `+` and the country code).
+
+**Which app is on the phone**
+- **Our own development build** ("Group Trip (prototype)", installed from EAS, see below) is the normal way now: real app icon, TikTok share button, invite links, push (after the Firebase step). It still loads the code from Metro, so design and code changes need **no new build**; only new native packages do. If it asks to find nearby devices, deny it (we use USB).
+- **Expo Go** still works for anyone without the build: `npx expo start --go --localhost`, then `a`.
+
+**Known phone gotchas (all fixed in code, listed so nobody re-debugs them)**
+- The TikTok player inside an iframe fails on Android with SERVER_ERROR 2001; `src/PrototypeFeed.tsx` loads the player page directly and answers TikTok's cookie banner by itself. Player diagnostics are logged in dev: `adb logcat -d | findstr "[player"`.
+- Gemini's free quota (~20 requests/day per model) runs out fast: the backend falls back to `gemini-3.5-flash`, then to rules (`backend/app/llm.py`). Rehearse with `GEMINI_MODEL=` empty in `backend/.env`.
+
+### Reference (the original setup notes)
 
 Run npm/npx from PowerShell or cmd: on the host laptop, `npx expo` started from Git Bash can't find `node`.
 
@@ -199,6 +248,8 @@ Then press `a` in the Metro terminal, or open `exp://127.0.0.1:8081` in Expo Go.
 Remote phones (not tried yet): `ngrok http --url=<your static domain> 8000`; set `PUBLIC_BASE_URL` in `backend/.env` and `EXPO_PUBLIC_API_URL` in `mobile/.env` to `https://<your static domain>`; Expo Go on a remote phone also needs Metro through a tunnel (`npx expo start --tunnel`).
 
 ### Our own Android build (EAS, free Expo account)
+
+**Done on 2026-12-06:** Expo organization `weevo` (owner of the project `@weevo/group-trip-prototype`, project id in `mobile/app.json`), a development build installed on Venci's phone. To install it on another phone: open the build's page on expo.dev (weevo → group-trip-prototype → Builds → the latest Android development build) on that phone and install the APK (allow "install unknown apps"). To build yourself: ask Venci to invite your Expo account to the `weevo` organization, then `npx eas-cli login` (the browser login, "Continue with Google" works) and `npx eas-cli build -p android --profile development` from `mobile/`. Rebuild only after adding a native package or changing `app.json` plugins.
 
 Everything is prepared in `mobile/` (`expo-dev-client`, `eas.json`, the `expo-notifications` plugin, push-token registration). From PowerShell in `mobile/`:
 
