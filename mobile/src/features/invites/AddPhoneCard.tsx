@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Text } from '../../Typography';
-import {  } from 'react-native';
 import { errorMessage } from '../../api';
+import { icons, PillButton, SectionCard, text } from '../../design';
 import { useSession } from '../../session';
-import { Button, Card, ErrorText, Field, Muted } from '../../ui';
+import { ErrorText, Field } from '../../ui';
 import './api';
 import { isValidPhone } from './phone';
 
@@ -28,9 +28,8 @@ export function AddPhoneCard() {
   }
 
   return (
-    <Card>
-      <Text style={{ fontSize: 17, fontWeight: '700' }}>Add your phone number so friends can invite you</Text>
-      <Muted>Only you see it. Friends type it to send you a trip invitation.</Muted>
+    <SectionCard icon="call-outline" title="Add your phone number so friends can invite you">
+      <Text style={text.body}>Only you see it. Friends type it to send you a trip invitation.</Text>
       <Field
         label="Your phone number"
         placeholder="e.g. 0722 123 456"
@@ -40,7 +39,7 @@ export function AddPhoneCard() {
         maxLength={40}
       />
       {error && <ErrorText>{error}</ErrorText>}
-      <Button title="Save number" onPress={() => void save()} busy={busy} disabled={!isValidPhone(phone)} />
-    </Card>
+      <PillButton title="Save number" onPress={() => void save()} busy={busy} disabled={!isValidPhone(phone)} />
+    </SectionCard>
   );
 }

@@ -4,9 +4,10 @@ import { useState } from 'react';
 import { Text } from '../../Typography';
 import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { endpoints } from '../../api';
+import { Icon, IconCircle, icons, ListCard, Pill, PillButton, SectionLabel, Title, text } from '../../design';
 import { useSession } from '../../session';
-import { colors } from '../../theme';
-import { Badge, Button, Card, Heading, ErrorText, Muted, Screen } from '../../ui';
+import { colors, fonts } from '../../theme';
+import { ErrorText, Muted, Screen } from '../../ui';
 import { deleteExpense, expenseError, expensesKey, readExpenses, type Expense } from './api';
 import {
   balanceLabel,
@@ -20,53 +21,64 @@ import {
   transferLabel,
 } from './money';
 
-/** All the trip's expenses: where you stand, "Who owes whom", everyone's balance, and the list. */
+/** All the trip's expenses: "Who owes whom" (your transfers first), the list, and everyone's balance. */
 export function ExpensesScreen({ tripId }: { tripId: number }) {
   const myId = useSession().session?.user.id;
   const trip = useQuery({ queryKey: ['trip', tripId], queryFn: () => endpoints.trip(tripId) });
   const overview = useQuery({ queryKey: expensesKey(tripId), queryFn: () => readExpenses(tripId) });
   const data = overview.data;
   const myRole = trip.data?.members.find(member => member.id === myId)?.role;
+  const addExpense = () => router.push(`/trip/${tripId}/expenses/new`);
 
   return (
     <Screen full dock
       refreshControl={<RefreshControl refreshing={overview.isRefetching} onRefresh={() => void overview.refetch()} />}
     >
       <Stack.Screen options={{ headerShown: false }} />
-      <View style={styles.row}><View><Heading>Expenses</Heading>{data && <Muted>Total trip: {formatMoney(data.total_ron)}</Muted>}</View>{trip.data && <Badge tone="peach">{trip.data.member_count} friends</Badge>}</View>
+      <View style={styles.header}>
+        <Title subtitle={data ? `Total trip: ${formatMoney(data.total_ron)}` : undefined}>Expenses</Title>
+        {trip.data && <Pill tone="peach" style={styles.headerPill}>{trip.data.member_count === 1 ? '1 friend' : `${trip.data.member_count} friends`}</Pill>}
+      </View>
       {overview.isPending && <Muted>Loading…</Muted>}
       {overview.isError && (
         <>
           <ErrorText>{expenseError(overview.error)}</ErrorText>
-          <Button title="Retry" variant="secondary" onPress={() => void overview.refetch()} />
+          <PillButton title="Retry" variant="outline" onPress={() => void overview.refetch()} />
         </>
       )}
       {data && (
         <>
           {data.expenses.length > 0 && (
-            <Card tone="lavender">
-              <Text accessibilityRole="header" style={styles.title}>Who owes whom</Text>
+            <View style={styles.owes}>
+              <View style={styles.owesHead}>
+                <Text accessibilityRole="header" style={styles.owesTitle}>Who owes whom</Text>
+                <Icon name={icons.swap} size={24} />
+              </View>
+              <Text style={styles.position}>{positionLabel(data.my_net_ron)}</Text>
               {data.settlements.length === 0 ? (
-                <Muted>Everyone is settled up. Nobody owes anything.</Muted>
+                <Text style={styles.settled}>Everyone is settled up. Nobody owes anything.</Text>
               ) : (
-                myTransfersFirst(data.settlements, myId).map(transfer => {
-                  return (
-                    <View key={`${transfer.from.id}-${transfer.to.id}`} accessible accessibilityLabel={transferLabel(transfer,myId)} style={styles.transferRow}>
-                      <Text style={styles.name}>{transfer.from.id === myId ? 'You' : transfer.from.name}  →  {transfer.to.id === myId ? 'You' : transfer.to.name}</Text>
-                      <Text style={styles.amount}>{formatMoney(transfer.amount_ron)}</Text>
+                myTransfersFirst(data.settlements, myId).map(transfer => (
+                  <View key={`${transfer.from.id}-${transfer.to.id}`} accessible accessibilityLabel={transferLabel(transfer, myId)} style={styles.transfer}>
+                    <View style={styles.transferNames}>
+                      <Text numberOfLines={1} style={styles.name}>{transfer.from.id === myId ? 'You' : transfer.from.name}</Text>
+                      <Icon name={icons.forward} size={20} color={colors.accent} />
+                      <Text numberOfLines={1} style={styles.name}>{transfer.to.id === myId ? 'You' : transfer.to.name}</Text>
                     </View>
-                  );
-                })
+                    <Text style={styles.transferAmount}>{formatMoney(transfer.amount_ron)}</Text>
+                  </View>
+                ))
               )}
-              <Button title="Add an expense" onPress={() => router.push(`/trip/${tripId}/expenses/new`)} />
-            </Card>
+              <PillButton title="Add an expense" icon={icons.add} size="lg" onPress={addExpense} />
+            </View>
           )}
 
-          <Text accessibilityRole="header" style={styles.section}>
-            {data.expenses.length === 0 ? 'No expenses yet' : 'Recent expenses'}
-          </Text>
+          <SectionLabel>{data.expenses.length === 0 ? 'No expenses yet' : 'Recent expenses'}</SectionLabel>
           {data.expenses.length === 0 && (
-            <Muted>Whoever pays for something for the group (a stay, tickets, a dinner) adds it here. The app works out who owes whom.</Muted>
+            <>
+              <Muted>Whoever pays for something for the group (a stay, tickets, a dinner) adds it here. The app works out who owes whom.</Muted>
+              <PillButton title="Add an expense" icon={icons.add} size="lg" onPress={addExpense} />
+            </>
           )}
           {data.expenses.map(expense => (
             <ExpenseRow
@@ -77,24 +89,24 @@ export function ExpensesScreen({ tripId }: { tripId: number }) {
               deletable={canDelete(expense.paid_by.id, myId, myRole)}
             />
           ))}
-          {!data.expenses.length && <Button title="Add an expense" onPress={() => router.push(`/trip/${tripId}/expenses/new`)} />}
-          <Muted>{positionLabel(data.my_net_ron)}</Muted>
-          {data.expenses.length > 0 && (
-            <Card>
-              <Text accessibilityRole="header" style={styles.title}>Balances</Text>
-              {data.balances.map(balance => (
-                <View key={balance.user.id} style={styles.row} accessible>
-                  <Text style={styles.name}>
-                    {balance.user.name}
-                    {balance.user.id === myId ? ' (you)' : ''}
-                  </Text>
-                  <Text style={[styles.amount, toCents(balance.net_ron) < 0 && styles.owe]}>{balanceLabel(balance.net_ron)}</Text>
-                </View>
-              ))}
-              <Muted>Plus: the group owes them. Minus: they owe the group.</Muted>
-            </Card>
-          )}
 
+          {data.expenses.length > 0 && (
+            <>
+              <SectionLabel>Balances</SectionLabel>
+              <ListCard>
+                {data.balances.map(balance => (
+                  <View key={balance.user.id} style={styles.balance} accessible>
+                    <Text numberOfLines={1} style={styles.balanceName}>
+                      {balance.user.name}
+                      {balance.user.id === myId ? ' (you)' : ''}
+                    </Text>
+                    <Text style={[styles.amount, toCents(balance.net_ron) < 0 && styles.owe]}>{balanceLabel(balance.net_ron)}</Text>
+                  </View>
+                ))}
+                <Text style={text.small}>Plus: the group owes them. Minus: they owe the group.</Text>
+              </ListCard>
+            </>
+          )}
         </>
       )}
     </Screen>
@@ -121,50 +133,76 @@ function ExpenseRow({
   });
   const myShare = expense.shares.find(share => share.user.id === myId);
   const paidBy = expense.paid_by.id === myId ? 'you' : expense.paid_by.name;
+  const amount = formatMoney(expense.amount, expense.currency);
 
   return (
-    <Card>
-      <Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={() => setExpanded(!expanded)}><View style={styles.row}>
-        <Text style={styles.description}>{expense.description}</Text>
-        <Text style={styles.amount}>{formatMoney(expense.amount, expense.currency)}</Text>
-      </View>
-      <Muted>Paid by {paidBy}</Muted></Pressable>
-      {expanded && <>
-      {expense.currency === 'EUR' && <Muted>≈ {formatMoney(expense.amount_ron)}</Muted>}
-      <Muted>
-        Paid by {paidBy} · {splitLabel(expense.split_type, expense.shares.length)} · {expenseDate(expense.created_at)}
-      </Muted>
-      {myShare && <Text style={styles.share}>Your share: {formatMoney(myShare.amount, expense.currency)}</Text>}
-      {remove.isError && <ErrorText>{expenseError(remove.error)}</ErrorText>}
-      {deletable &&
-        (confirming ? (
-          <View style={styles.confirm}>
-            <Text style={styles.confirmText}>Delete "{expense.description}"? Balances are recalculated for everyone.</Text>
-            <Button title="Yes, delete" busy={remove.isPending} onPress={() => remove.mutate()} />
-            <Button title="No, keep it" variant="secondary" disabled={remove.isPending} onPress={() => setConfirming(false)} />
-          </View>
-        ) : (
-          <Button title="Delete" variant="secondary" onPress={() => setConfirming(true)} />
-        ))}
-      </>}
-    </Card>
+    <ListCard style={styles.expense}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${expense.description}, ${amount}, paid by ${paidBy}`}
+        accessibilityState={{ expanded }} accessibilityHint={expanded ? 'Hides the details' : 'Shows the split and your share'}
+        onPress={() => setExpanded(!expanded)} style={styles.expenseRow}>
+        <IconCircle icon={icons.wallet} tone="notice" size={42} />
+        <View style={styles.expenseText}>
+          <Text style={styles.description}>{expense.description}</Text>
+          <Text style={text.small}>Paid by {paidBy}</Text>
+        </View>
+        <Text style={styles.amount}>{amount}</Text>
+      </Pressable>
+      {expanded && (
+        <View style={styles.details}>
+          {expense.currency === 'EUR' && <Text style={text.small}>≈ {formatMoney(expense.amount_ron)}</Text>}
+          <Text style={text.small}>
+            {splitLabel(expense.split_type, expense.shares.length)} · {expenseDate(expense.created_at)}
+          </Text>
+          {myShare && <Text style={text.body}>Your share: {formatMoney(myShare.amount, expense.currency)}</Text>}
+          {remove.isError && <ErrorText>{expenseError(remove.error)}</ErrorText>}
+          {deletable &&
+            (confirming ? (
+              <View style={styles.confirm}>
+                <Text style={text.body}>Delete "{expense.description}"? Balances are recalculated for everyone.</Text>
+                <View style={styles.buttons}>
+                  <PillButton title="No, keep it" variant="outline" disabled={remove.isPending} onPress={() => setConfirming(false)} style={styles.flex} />
+                  <PillButton title="Yes, delete" busy={remove.isPending} onPress={() => remove.mutate()} style={styles.flex} />
+                </View>
+              </View>
+            ) : (
+              <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${expense.description}`} onPress={() => setConfirming(true)}
+                style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+                <Icon name={icons.trash} size={17} color={colors.danger} />
+                <Text style={styles.linkText}>Delete</Text>
+              </Pressable>
+            ))}
+        </View>
+      )}
+    </ListCard>
   );
 }
 
 const styles = StyleSheet.create({
-  summary: { gap: 4 },
-  position: { color: colors.ink, fontSize: 28, fontWeight: '700' },
+  header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
+  headerPill: { marginTop: 6 },
+  owes: { backgroundColor: colors.lavender, borderRadius: 28, padding: 20, gap: 10 },
+  owesHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  owesTitle: { flex: 1, color: colors.ink, fontSize: 17, lineHeight: 24, fontFamily: fonts.heading },
+  position: { color: colors.ink, fontSize: 13, fontWeight: '600', marginTop: -4 },
+  settled: { color: colors.ink, fontSize: 14, lineHeight: 20 },
+  transfer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 48,
+    borderRadius: 22, backgroundColor: colors.card, paddingHorizontal: 16, paddingVertical: 10 },
+  transferNames: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  name: { flexShrink: 1, color: colors.ink, fontSize: 15, fontWeight: '600' },
+  transferAmount: { color: colors.ink, fontSize: 15, fontFamily: fonts.heading },
+  expense: { paddingVertical: 14, gap: 10 },
+  expenseRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
+  expenseText: { flex: 1, gap: 2 },
+  description: { color: colors.ink, fontSize: 15, lineHeight: 21, fontWeight: '600' },
+  amount: { color: colors.ink, fontSize: 15, fontFamily: fonts.heading },
   owe: { color: colors.danger },
-  title: { color: colors.ink, fontSize: 17, fontWeight: '700' },
-  section: { color: colors.ink, fontSize: 20, fontWeight: '700', marginTop: 8 },
-  transferRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, minHeight: 48, borderRadius: 18, backgroundColor: colors.card, paddingHorizontal: 15 },
-  transfer: { color: colors.ink, backgroundColor: colors.card, borderRadius: 18, overflow: 'hidden', padding: 14, fontSize: 16 },
-  mine: { backgroundColor: colors.card, borderRadius: 10, paddingHorizontal: 10, fontWeight: '700', overflow: 'hidden' },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 },
-  name: { color: colors.ink, fontSize: 16, flexShrink: 1 },
-  description: { color: colors.ink, fontSize: 17, fontWeight: '700', flexShrink: 1 },
-  amount: { color: colors.ink, fontSize: 16, fontWeight: '700' },
-  share: { color: colors.ink, fontSize: 15 },
-  confirm: { gap: 8, backgroundColor: colors.notice, borderRadius: 12, padding: 12 },
-  confirmText: { color: colors.ink, fontSize: 15 },
+  details: { gap: 6, borderTopWidth: 1, borderTopColor: colors.selected, paddingTop: 10 },
+  confirm: { gap: 10, backgroundColor: colors.notice, borderRadius: 18, padding: 14 },
+  buttons: { flexDirection: 'row', gap: 10 },
+  flex: { flex: 1 },
+  link: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingRight: 8 },
+  linkText: { color: colors.danger, fontSize: 14, fontWeight: '600' },
+  balance: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 32 },
+  balanceName: { flex: 1, color: colors.ink, fontSize: 15 },
+  pressed: { opacity: 0.75 },
 });

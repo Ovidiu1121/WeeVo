@@ -8,8 +8,8 @@ const offer = (id, extra = {}) => ({
 });
 
 test('price line only when the price is known', () => {
-  assert.equal(priceLine(offer('a')), '~500 lei/person · estimate, per person, 3 nights');
-  assert.equal(priceLine(offer('a', { price_ron: 1250, price_note: null })), '~1,250 lei/person');
+  assert.equal(priceLine(offer('a')), '~500 RON / person · 3 nights');
+  assert.equal(priceLine(offer('a', { price_ron: 1250, price_note: null })), '~1,250 RON / person');
   assert.equal(priceLine(offer('a', { price_ron: null, price_note: null })), null);
 });
 

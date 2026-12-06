@@ -1,11 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { Text } from '../../Typography';
-import { StyleSheet } from 'react-native';
 import { errorMessage, type TripDetail } from '../../api';
 import { toIsoDate } from '../../dates';
-import { colors } from '../../theme';
-import { Button, Card, ErrorText, Muted } from '../../ui';
+import { icons, ListCard, PillButton, SectionCard, text } from '../../design';
+import { ErrorText } from '../../ui';
 import { itineraryKey, readItinerary } from './api';
 import { clockOf, nextItem, planSummary, whenLabel } from './planText';
 
@@ -17,27 +16,21 @@ export function ItineraryCard({ trip }: { trip: TripDetail }) {
   const next = plan.data ? nextItem(plan.data, toIsoDate(now), clockOf(now)) : null;
 
   return (
-    <Card>
-      <Text accessibilityRole="header" style={local.title}>Itinerary</Text>
-      {plan.isPending && <Muted>Loading…</Muted>}
+    <SectionCard icon={icons.calendar} title="Itinerary">
+      {plan.isPending && <Text style={text.small}>Loading…</Text>}
       {plan.isError && <ErrorText>{errorMessage(plan.error)}</ErrorText>}
       {plan.data && !summary && (
-        <Muted>Nothing planned yet. Poll winners and clips from the feed end up here; you can also add things by hand.</Muted>
+        <Text style={text.body}>Nothing planned yet. Poll winners and clips from the feed end up here; you can also add things by hand.</Text>
       )}
-      {summary && <Text style={local.summary}>{summary}</Text>}
+      {summary && <Text style={text.body}>{summary}</Text>}
       {next && (
-        <Text style={local.next}>
-          Next up: <Text style={local.nextTitle}>{next.title}</Text> · {whenLabel(next)}
-        </Text>
+        <ListCard style={{ paddingVertical: 12 }}>
+          <Text style={text.small}>Next up</Text>
+          <Text style={text.strong}>{next.title}</Text>
+          <Text style={text.body}>{whenLabel(next)}</Text>
+        </ListCard>
       )}
-      <Button title="View itinerary" onPress={() => router.push(`/trip/${trip.id}/itinerary`)} />
-    </Card>
+      <PillButton title="View itinerary" onPress={() => router.push(`/trip/${trip.id}/itinerary`)} />
+    </SectionCard>
   );
 }
-
-const local = StyleSheet.create({
-  title: { color: colors.ink, fontSize: 17, fontWeight: '700' },
-  summary: { color: colors.ink, fontSize: 16 },
-  next: { color: colors.ink, fontSize: 15, lineHeight: 21 },
-  nextTitle: { fontWeight: '700' },
-});

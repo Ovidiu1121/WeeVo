@@ -1,8 +1,9 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Text } from '../../Typography';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { errorMessage, type TripDetail } from '../../api';
 import { useSession } from '../../session';
 import { colors, fonts } from '../../theme';
@@ -42,9 +43,17 @@ function Summary({ tripId, userId, compact = false }: { tripId: number; userId: 
   });
 
   const data = digest.data;
-  if (compact) return <Pressable accessibilityRole="button" onPress={() => router.push(`/trip/${tripId}/digest`)}>
-    <Card tone="peach"><Text style={styles.title}>What you missed  →</Text><Muted>{data?.has_news ? digestSummary(data) : 'View trip updates'}</Muted></Card>
-  </Pressable>;
+  if (compact) {
+    const summary = data?.has_news ? digestSummary(data) : 'View trip updates';
+    return <Pressable accessibilityRole="button" accessibilityLabel={`What you missed: ${summary}`} onPress={() => router.push(`/trip/${tripId}/digest`)}
+      style={({ pressed }) => pressed && { opacity: 0.85 }}>
+      <View style={styles.home}>
+        <Image accessible={false} pointerEvents="none" resizeMode="stretch" source={require('../../../assets/weevo/wave.png')} style={styles.wave} />
+        <View style={styles.homeHead}><Text style={styles.homeTitle}>What you missed</Text><Ionicons name="arrow-forward" size={26} color={colors.ink} accessible={false} /></View>
+        <Text style={styles.homeText}>{summary}</Text>
+      </View>
+    </Pressable>;
+  }
   if (digest.isError) return <ErrorText>{String(digest.error.message)}</ErrorText>;
   if (!data) return <Muted>Loading updates…</Muted>;
   if (!data.has_news) return <Card tone="peach"><Heading>What you missed</Heading><Muted>You’re up to date.</Muted></Card>;
@@ -74,6 +83,12 @@ function Summary({ tripId, userId, compact = false }: { tripId: number; userId: 
 }
 
 const styles = StyleSheet.create({
+  // The home card (design 01): peach, the squiggle in the top-right corner, a forward arrow.
+  home: { overflow: 'hidden', backgroundColor: colors.peach, borderRadius: 24, paddingHorizontal: 20, paddingTop: 22, paddingBottom: 20, gap: 8, minHeight: 92 },
+  wave: { position: 'absolute', top: 0, right: 0, width: 100, height: 30 },
+  homeHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  homeTitle: { flex: 1, color: colors.ink, fontSize: 21, lineHeight: 28, fontFamily: fonts.heading },
+  homeText: { color: colors.ink, fontSize: 14, lineHeight: 20 },
   card: { backgroundColor: colors.card, borderColor: colors.ink, borderWidth: 1.5, borderRadius: 18, overflow: 'hidden' },
   header: { backgroundColor: colors.accent, paddingHorizontal: 16, paddingVertical: 12, gap: 2 },
   title: { color: colors.ink, fontSize: 20, fontFamily: fonts.heading, fontWeight: 'bold' },

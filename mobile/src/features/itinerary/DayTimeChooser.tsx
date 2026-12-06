@@ -1,7 +1,7 @@
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Text } from '../../Typography';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { colors } from '../../theme';
+import { colors, layout } from '../../theme';
 import { clockOf, dateAtClock, dayHeading } from './planText';
 
 type Props = {
@@ -74,20 +74,18 @@ export function DayTimeChooser({ days, day, time, onDay, onTime }: Props) {
 }
 
 const local = StyleSheet.create({
-  wrap: { gap: 6 },
+  wrap: { gap: 8 },
   label: { color: colors.ink, fontSize: 14, fontWeight: '600' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
-    minHeight: 48,
-    paddingHorizontal: 14,
-    borderRadius: 24,
-    borderWidth: 1.5,
-    borderColor: colors.rule,
-    backgroundColor: colors.card,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: layout.pill,
+    backgroundColor: colors.notice,
     justifyContent: 'center',
   },
-  chipSelected: { backgroundColor: colors.accent, borderColor: colors.ink },
-  chipText: { color: colors.ink, fontSize: 15 },
-  chipTextSelected: { fontWeight: '700' },
+  chipSelected: { backgroundColor: colors.ink },
+  chipText: { color: colors.ink, fontSize: 14, fontWeight: '600' },
+  chipTextSelected: { color: colors.paper },
   pressed: { opacity: 0.8 },
 });

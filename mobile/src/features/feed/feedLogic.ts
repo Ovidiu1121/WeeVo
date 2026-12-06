@@ -51,9 +51,19 @@ export function formatLei(amount: number): string {
   return decimals === '00' ? grouped : `${grouped}.${decimals.replace(/0$/, '')}`;
 }
 
-/** "about 30 lei/person", or null when the price is unknown (then nothing is shown). */
+/** "~30 RON / person", or null when the price is unknown (then nothing is shown). */
 export function priceLabel(price: number | null): string | null {
-  return price == null ? null : `about ${formatLei(price)} lei/person`;
+  return price == null ? null : `~${formatLei(price)} RON / person`;
+}
+
+/** The short price tag on a clip: "~60 RON", or null when the price is unknown. */
+export function priceTag(price: number | null): string | null {
+  return price == null ? null : `~${formatLei(price)} RON`;
+}
+
+/** The place on the clip comes from the AI (not yet confirmed or corrected by a member). */
+export function aiExtracted(confidence: number | null): boolean {
+  return confidence != null && confidence < 1;
 }
 
 /** How sure the AI is, or null when there is no figure yet (then no badge is shown). */

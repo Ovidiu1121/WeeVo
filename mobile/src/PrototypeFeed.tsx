@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } 
 import { Text } from './Typography';
 import { ActivityIndicator, Alert, AppState, FlatList, Linking, Pressable, StyleSheet, View, type ListViewToken } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { Icon, PillButton } from './design';
 import { colors, fonts } from './theme';
 
 /** What the pager needs to show a clip. */
@@ -144,19 +145,14 @@ function Player({ clip }: { clip: PagerClip }) {
         <Text style={styles.errorTitle}>This clip can't be played here.</Text>
         <Text style={styles.errorHint}>It may have been deleted. The place found stays in the feed.</Text>
         <View style={styles.errorActions}>
-          <Pressable
-            accessibilityRole="button"
-            style={styles.retry}
+          <PillButton
+            title="Try again"
             onPress={() => {
               setMode('direct');
               setStatus('loading');
             }}
-          >
-            <Text style={styles.retryText}>Try again</Text>
-          </Pressable>
-          <Pressable accessibilityRole="link" style={styles.retryOutline} onPress={() => void openOnTikTok(clip.url)}>
-            <Text style={styles.retryOutlineText}>Open in TikTok</Text>
-          </Pressable>
+          />
+          <PillButton title="Open in TikTok" variant="light" onPress={() => void openOnTikTok(clip.url)} />
         </View>
       </View>
     );
@@ -210,7 +206,11 @@ function Player({ clip }: { clip: PagerClip }) {
         onPress={togglePlayback}
       >
         {status === 'loading' && <ActivityIndicator size="large" color={colors.accent} accessibilityLabel="Loading" />}
-        {(status === 'ready' || status === 'paused') && <Text style={styles.playButton}>▶</Text>}
+        {(status === 'ready' || status === 'paused') && (
+          <View style={styles.playButton}>
+            <Icon name="play" size={30} color={colors.ink} />
+          </View>
+        )}
       </Pressable>
     </View>
   );
@@ -310,19 +310,16 @@ export function ClipPager<T>({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  page: { paddingHorizontal: 12, paddingBottom: 8 },
-  frame: { flex: 1, overflow: 'hidden', borderRadius: 22, backgroundColor: colors.screen },
+  // Full-bleed clip on the plum screen (design 04); what goes under it brings its own side padding.
+  page: { paddingBottom: 12 },
+  frame: { flex: 1, overflow: 'hidden', backgroundColor: colors.screen },
   player: { flex: 1, backgroundColor: colors.screen },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
   poster: { paddingHorizontal: 28, gap: 8 },
   posterTitle: { color: 'white', fontSize: 22, fontWeight: '700', textAlign: 'center', fontFamily: fonts.heading },
-  posterSubtitle: { color: colors.accent, fontSize: 14 },
-  errorTitle: { color: 'white', fontSize: 17, fontWeight: '600', textAlign: 'center', marginHorizontal: 12 },
+  posterSubtitle: { color: colors.lavender, fontSize: 14 },
+  errorTitle: { color: 'white', fontSize: 18, textAlign: 'center', marginHorizontal: 12, fontFamily: fonts.heading },
   errorHint: { color: colors.lavender, fontSize: 14, textAlign: 'center', marginHorizontal: 24 },
   errorActions: { flexDirection: 'row', gap: 10, flexWrap: 'wrap', justifyContent: 'center' },
-  retry: { backgroundColor: colors.accent, borderRadius: 24, paddingHorizontal: 20, minHeight: 48, justifyContent: 'center' },
-  retryText: { color: colors.ink, fontWeight: '700' },
-  retryOutline: { borderColor: colors.accent, borderWidth: 1.5, borderRadius: 24, paddingHorizontal: 18, minHeight: 48, justifyContent: 'center' },
-  retryOutlineText: { color: colors.accent, fontWeight: '700' },
-  playButton: { color: 'white', backgroundColor: colors.ink, borderRadius: 30, overflow: 'hidden', fontSize: 24, padding: 14 },
+  playButton: { width: 64, height: 64, borderRadius: 32, paddingLeft: 4, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
 });

@@ -25,11 +25,11 @@ test('parseLei rejects what is not an amount', () => {
 });
 
 test('formatAmount and formatLei write English numbers that parse back', () => {
-  assert.equal(formatLei(900), '900 lei');
-  assert.equal(formatLei(1250), '1,250 lei');
-  assert.equal(formatLei(1250.5), '1,250.50 lei');
-  assert.equal(formatLei(1234.56), '1,234.56 lei');
-  assert.equal(formatLei(1_000_000), '1,000,000 lei');
+  assert.equal(formatLei(900), '900 RON');
+  assert.equal(formatLei(1250), '1,250 RON');
+  assert.equal(formatLei(1250.5), '1,250.50 RON');
+  assert.equal(formatLei(1234.56), '1,234.56 RON');
+  assert.equal(formatLei(1_000_000), '1,000,000 RON');
   for (const amount of [0.5, 12.34, 900, 1250.5, 1_000_000]) {
     assert.equal(parseLei(formatAmount(amount)), amount);
   }
@@ -37,9 +37,9 @@ test('formatAmount and formatLei write English numbers that parse back', () => {
 
 test('checkBudget explains why an amount cannot be saved', () => {
   assert.deepEqual(checkBudget('1.250'), { amount: 1250 });
-  assert.deepEqual(checkBudget('abc'), { error: 'Enter the amount in lei, for example 1,500.' });
+  assert.deepEqual(checkBudget('abc'), { error: 'Enter the amount in RON, for example 1,500.' });
   assert.deepEqual(checkBudget('0'), { error: 'The budget must be more than 0.' });
-  assert.deepEqual(checkBudget('1.000.001'), { error: 'The budget can be at most 1,000,000 lei.' });
+  assert.deepEqual(checkBudget('1.000.001'), { error: 'The budget can be at most 1,000,000 RON.' });
 });
 
 test('budgetNotice announces only a newly set budget, never a changed one', () => {

@@ -12,12 +12,19 @@ import {
   nextReaction,
   pollFromClip,
   priceLabel,
+  priceTag,
+  aiExtracted,
 } from '../src/features/feed/feedLogic.ts';
 
-test('prices are shown in lei, or not at all', () => {
+test('prices are shown in RON, or not at all', () => {
   assert.equal(priceLabel(null), null);
-  assert.equal(priceLabel(30), 'about 30 lei/person');
-  assert.equal(priceLabel(1200), 'about 1,200 lei/person');
+  assert.equal(priceLabel(30), '~30 RON / person');
+  assert.equal(priceLabel(1200), '~1,200 RON / person');
+  assert.equal(priceTag(null), null);
+  assert.equal(priceTag(60), '~60 RON');
+  assert.equal(aiExtracted(null), false);
+  assert.equal(aiExtracted(0.4), true);
+  assert.equal(aiExtracted(1), false);
   assert.equal(formatLei(22.5), '22.5');
   assert.equal(formatLei(49.75), '49.75');
   assert.equal(formatLei(1234567), '1,234,567');

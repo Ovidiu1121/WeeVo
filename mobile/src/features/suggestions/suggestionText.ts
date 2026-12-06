@@ -41,9 +41,27 @@ export function groupThousands(amount: number): string {
   return String(Math.round(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-/** "~450 lei/person". */
+/** "~450 RON / person". */
 export function priceLabel(amount: number): string {
-  return `~${groupThousands(amount)} lei/person`;
+  return `~${groupThousands(amount)} RON / person`;
+}
+
+/** What a price note adds to "~450 RON / person": "estimate, per person, 3 nights" → "3 nights",
+ * "estimate, ticket per person" → "ticket"; null when it says nothing more. */
+export function priceDetail(note: string | null): string | null {
+  if (!note) return null;
+  const parts = note
+    .split(',')
+    .map(part => part.trim().replace(/\s*per person$/i, '').trim())
+    .filter(part => part !== '' && !/^(an? )?(rough )?estimated?$/i.test(part));
+  return parts.length > 0 ? parts.join(', ') : null;
+}
+
+const CATEGORY_NAMES: Record<SuggestionCategory, string> = { stay: 'Stay', activity: 'Activity', food: 'Food' };
+
+/** "Stay", "Activity", "Food". */
+export function categoryName(category: SuggestionCategory): string {
+  return CATEGORY_NAMES[category] ?? '';
 }
 
 export function notReadyText(budgetsSet: number, members: number): string {

@@ -165,9 +165,9 @@ function ShareReceiver() {
 }
 
 const local = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(20, 34, 29, 0.55)', justifyContent: 'center', padding: 20 },
-  sheet: { backgroundColor: colors.paper, borderRadius: 20, padding: 20, gap: 12, maxHeight: '80%' },
-  title: { color: colors.ink, fontSize: 22, fontFamily: fonts.heading, fontWeight: 'bold' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(76, 33, 99, 0.45)', justifyContent: 'center', padding: 20 },
+  sheet: { backgroundColor: colors.paper, borderRadius: 28, padding: 22, gap: 14, maxHeight: '80%' },
+  title: { color: colors.ink, fontSize: 20, lineHeight: 27, fontFamily: fonts.heading },
   link: { color: colors.muted, fontSize: 14 },
   list: { flexGrow: 0 },
   listContent: { gap: 8 },
@@ -177,9 +177,9 @@ const local = StyleSheet.create({
     backgroundColor: colors.card,
     borderColor: colors.rule,
     borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 16,
+    borderRadius: 20,
+    paddingHorizontal: 18,
   },
-  tripName: { color: colors.ink, fontSize: 17, fontWeight: '700' },
+  tripName: { color: colors.ink, fontSize: 16, fontWeight: '600' },
   pressed: { opacity: 0.8 },
 });

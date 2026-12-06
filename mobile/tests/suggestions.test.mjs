@@ -6,6 +6,8 @@ import {
   notReadyText,
   pollDraft,
   priceLabel,
+  priceDetail,
+  categoryName,
   withPrice,
   toggleSelection,
 } from '../src/features/suggestions/suggestionText.ts';
@@ -15,8 +17,13 @@ const suggestion = (id, category, title = id, price = 100) => ({
 });
 
 test('prices read like estimates per person', () => {
-  assert.equal(priceLabel(450), '~450 lei/person');
-  assert.equal(priceLabel(1250), '~1,250 lei/person');
+  assert.equal(priceLabel(450), '~450 RON / person');
+  assert.equal(priceLabel(1250), '~1,250 RON / person');
+  assert.equal(priceDetail('estimate, per person, 3 nights'), '3 nights');
+  assert.equal(priceDetail('estimate, ticket per person'), 'ticket');
+  assert.equal(priceDetail('estimate, per person'), null);
+  assert.equal(priceDetail(null), null);
+  assert.equal(categoryName('stay'), 'Stay');
   assert.equal(groupThousands(1234567), '1,234,567');
   assert.equal(groupThousands(999), '999');
 });

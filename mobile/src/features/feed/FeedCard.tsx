@@ -3,8 +3,8 @@ import { router } from 'expo-router';
 import { Text } from '../../Typography';
 import { StyleSheet, View } from 'react-native';
 import { errorMessage, type TripDetail } from '../../api';
-import { colors } from '../../theme';
-import { Button, Card, ErrorText, Muted } from '../../ui';
+import { Icon, icons, PillButton, SectionCard, text } from '../../design';
+import { ErrorText } from '../../ui';
 import { feedKey, readFeed } from './api';
 import { clipsLabel } from './feedLogic';
 
@@ -18,39 +18,39 @@ export function FeedCard({ trip }: { trip: TripDetail }) {
     .slice(0, 3);
 
   return (
-    <Card>
-      <Text accessibilityRole="header" style={local.title}>Ideas from TikTok</Text>
-      {feed.isPending && <Muted>Loading…</Muted>}
+    <SectionCard icon={icons.play} title="Ideas from TikTok">
+      {feed.isPending && <Text style={text.small}>Loading…</Text>}
       {feed.isError && <ErrorText>{errorMessage(feed.error)}</ErrorText>}
       {feed.data && (
         items.length === 0 ? (
-          <Muted>Send a TikTok link in the chat: the clip shows up here for everyone, with the place and price the AI found.</Muted>
+          <Text style={text.body}>Send a TikTok link in the chat: the clip shows up here for everyone, with the place and price the AI found.</Text>
         ) : (
           <>
-            <Text style={local.count}>{clipsLabel(items.length)} from the group</Text>
+            <Text style={text.strong}>{clipsLabel(items.length)} from the group</Text>
             {favourites.length > 0 && (
               <View style={local.list}>
                 {favourites.map(item => (
-                  <Text key={item.id} style={local.favourite} numberOfLines={1}>
-                    👍 {item.likes} · {item.place_name}
-                  </Text>
+                  <View key={item.id} style={local.favourite} accessible accessibilityLabel={`${item.place_name}, ${item.likes} likes`}>
+                    <Icon name={icons.thumbUp} size={15} />
+                    <Text style={text.body}>{item.likes}</Text>
+                    <Text style={[text.body, local.place]} numberOfLines={1}>{item.place_name}</Text>
+                  </View>
                 ))}
               </View>
             )}
           </>
         )
       )}
-      <Button
+      <PillButton
         title={items.length > 0 ? 'Open the feed' : 'See clips about ' + trip.destination}
         onPress={() => router.push(items.length > 0 ? `/trip/${trip.id}/feed` : `/trip/${trip.id}/feed?scope=collective`)}
       />
-    </Card>
+    </SectionCard>
   );
 }
 
 const local = StyleSheet.create({
-  title: { color: colors.ink, fontSize: 17, fontWeight: '700' },
-  count: { color: colors.ink, fontSize: 22, fontWeight: '700' },
-  list: { gap: 2 },
-  favourite: { color: colors.ink, fontSize: 15 },
+  list: { gap: 4 },
+  favourite: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  place: { flex: 1, fontWeight: '600' },
 });

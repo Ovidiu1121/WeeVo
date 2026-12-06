@@ -35,3 +35,24 @@ test('tomorrowChipLabel names the first thing tomorrow', () => {
   );
   assert.equal(tomorrowChipLabel({ day: '2026-12-19', items: [] }), null);
 });
+
+test('awayLabel says how long you were away, from an hour on', async () => {
+  const { awayLabel } = await import('../src/features/digest/digestText.ts');
+  assert.equal(awayLabel(ago(30), NOW), null);
+  assert.equal(awayLabel(ago(60), NOW), 'Away for 1 hour');
+  assert.equal(awayLabel(ago(5 * 60 + 10), NOW), 'Away for 5 hours');
+  assert.equal(awayLabel(ago(24 * 60), NOW), 'Away for 1 day');
+  assert.equal(awayLabel(ago(3 * 24 * 60 + 5), NOW), 'Away for 3 days');
+  assert.equal(awayLabel('not a date', NOW), null);
+});
+
+test('digestSummary lists what happened in one sentence', async () => {
+  const { digestSummary } = await import('../src/features/digest/digestText.ts');
+  const digest = (decisions, polls, expenses, lines = []) =>
+    ({ decisions: Array(decisions).fill({}), open_polls: Array(polls).fill({}), counts: { new_expenses: expenses }, lines });
+  assert.equal(digestSummary(digest(2, 1, 1)), '2 new decisions, 1 open vote and a balance update.');
+  assert.equal(digestSummary(digest(1, 0, 0)), '1 new decision.');
+  assert.equal(digestSummary(digest(0, 2, 3)), '2 open votes and a balance update.');
+  assert.equal(digestSummary(digest(0, 0, 0, ['Ana joined the trip.'])), 'Ana joined the trip.');
+  assert.equal(digestSummary(digest(0, 0, 0)), 'View trip updates');
+});

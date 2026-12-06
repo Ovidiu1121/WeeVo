@@ -1,1 +1,1 @@
-export { BudgetScreen as default } from '../../../src/features/budget/BudgetCard';
+export { BudgetScreen as default } from '../../../src/features/budget/BudgetScreen';

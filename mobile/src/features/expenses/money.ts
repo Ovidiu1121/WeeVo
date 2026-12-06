@@ -36,7 +36,7 @@ export function formatCents(cents: number, currency: Currency = 'RON'): string {
   const rest = abs % 100;
   const number = (cents < 0 ? '-' : '') + whole + (rest ? '.' + String(rest).padStart(2, '0') : '');
   if (currency === 'EUR') return `€${number}`;
-  return `${number} ${abs === 100 ? 'leu' : 'lei'}`;
+  return `${number} RON`;
 }
 
 /** An amount from the API, formatted: 45.5 → "45.50 lei". */
@@ -185,5 +185,5 @@ export function perPersonLabel(cents: number, people: number, currency: Currency
   const high = Math.max(...parts);
   if (people === 1) return `The whole amount: ${formatCents(high, currency)}`;
   if (low === high) return `${formatCents(high, currency)} per person`;
-  return `${formatCents(low, currency).replace(/ (lei|leu)$/, '').replace(/^€/, '')}–${formatCents(high, currency)} per person`;
+  return `${formatCents(low, currency).replace(/ RON$/, '').replace(/^€/, '')}–${formatCents(high, currency)} per person`;
 }

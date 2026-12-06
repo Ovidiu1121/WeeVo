@@ -1,16 +1,17 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, Stack } from 'expo-router';
-import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { Text } from '../../Typography';
-import { FlatList, KeyboardAvoidingView, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { errorMessage } from '../../api';
+import { endpoints, errorMessage } from '../../api';
 import { toIsoDate } from '../../dates';
 import { useSession } from '../../session';
-import { colors } from '../../theme';
+import { Icon, icons, Pill, PillButton, Title } from '../../design';
+import { Back } from '../../TripChrome';
+import { colors, fonts, layout } from '../../theme';
 import { findTikTokUrl } from '../../tiktok';
-import { Button, ErrorText, Muted } from '../../ui';
+import { ErrorText, Muted } from '../../ui';
 import { chatDayLabel } from '../itinerary/planText';
 import { acceptProposal, dismissProposal, messagesKey, readMessages, sendMessage } from './api';
 import { chatRows, isAssistant, localClock, mergeMessages, PAGE_SIZE, type ChatMessage, type ChatRow } from './chatText';
@@ -23,7 +24,7 @@ export function ChatScreen({ tripId, incomingDraft = '' }: { tripId: number; inc
   const { session } = useSession();
   const myId = session?.user.id ?? -1;
   const client = useQueryClient();
-  const headerHeight = useHeaderHeight();
+  const trip = useQuery({ queryKey: ['trip', tripId], queryFn: () => endpoints.trip(tripId) });
   const messages = useMessages(tripId);
   useRefetchOnFocus(messages.refetch);
 
@@ -63,15 +64,20 @@ export function ChatScreen({ tripId, incomingDraft = '' }: { tripId: number; inc
   const canLoadOlder = !noOlder && (all?.length ?? 0) >= PAGE_SIZE;
 
   return (
-    <SafeAreaView edges={['bottom', 'left', 'right']} style={local.screen}>
-      <Stack.Screen options={{ title: 'Chat' }} />
-      <KeyboardAvoidingView style={local.screen} behavior="padding" keyboardVerticalOffset={headerHeight}>
+    <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={local.screen}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <View style={local.header}>
+        <Back to={`/trip/${tripId}`} />
+        <Title size="md" subtitle={trip.data ? `${trip.data.destination} • ${trip.data.member_count === 1 ? '1 member' : `${trip.data.member_count} members`}` : undefined}>Group chat</Title>
+      </View>
+      {/* The screen starts at the top of the window (no native header), so no extra keyboard offset. */}
+      <KeyboardAvoidingView style={local.screen} behavior="padding" keyboardVerticalOffset={0}>
         {messages.isPending ? (
           <View style={local.center}><Muted>Loading messages…</Muted></View>
         ) : messages.isError && !all ? (
           <View style={local.center}>
             <ErrorText>{errorMessage(messages.error)}</ErrorText>
-            <Button title="Try again" variant="secondary" onPress={() => void messages.refetch()} />
+            <PillButton title="Try again" variant="outline" onPress={() => void messages.refetch()} />
           </View>
         ) : rows.length === 0 ? (
           <View style={local.center}>
@@ -89,11 +95,13 @@ export function ChatScreen({ tripId, incomingDraft = '' }: { tripId: number; inc
               canLoadOlder ? (
                 <View style={local.older}>
                   {older.isError && <ErrorText>{errorMessage(older.error)}</ErrorText>}
-                  <Button
+                  <PillButton
                     title="Older messages"
-                    variant="secondary"
+                    variant="soft"
+                   
                     busy={older.isPending}
                     onPress={() => all?.[0] && older.mutate(all[0].id)}
+                    style={local.olderButton}
                   />
                 </View>
               ) : undefined
@@ -106,7 +114,7 @@ export function ChatScreen({ tripId, incomingDraft = '' }: { tripId: number; inc
             <TextInput
               accessibilityLabel="Message"
               placeholder="Write a message…"
-              placeholderTextColor="#8A9A90"
+              placeholderTextColor={colors.muted}
               multiline
               maxLength={MAX_DRAFT_LENGTH}
               value={draft}
@@ -125,7 +133,7 @@ export function ChatScreen({ tripId, incomingDraft = '' }: { tripId: number; inc
               onPress={() => send.mutate(text)}
               style={({ pressed }) => [local.send, (!text || send.isPending) && local.inactive, pressed && local.pressed]}
             >
-              <Text style={local.sendText}>{send.isPending ? '…' : 'Send'}</Text>
+              {send.isPending ? <ActivityIndicator color={colors.ink} /> : <Icon name="send" size={20} />}
             </Pressable>
           </View>
           <Text style={local.hint}>Send a TikTok link and it shows up in the feed for everyone.</Text>
@@ -162,7 +170,7 @@ function MessageRow({ row, tripId, today }: { row: ChatRow; tripId: number; toda
                 onPress={() => router.push(`/trip/${tripId}/feed`)}
                 style={({ pressed }) => [local.chip, pressed && local.pressed]}
               >
-                <Text style={local.chipText}>in feed</Text>
+                <Pill tone="peach" icon={icons.play}>in feed</Pill>
               </Pressable>
             )}
             <Text style={[local.time, mine && local.mineTime]}>{localClock(message.created_at)}</Text>
@@ -194,27 +202,21 @@ function AssistantCard({ message, tripId }: { message: ChatMessage; tripId: numb
   const pollId = payload?.poll_id ?? null;
   return (
     <View style={local.card}>
-      <Text style={local.cardLabel}>WeeVo AI</Text>
+      <Pill tone="lavender" icon={icons.sparkles}>WeeVo AI</Pill>
       <Text selectable style={local.cardText}>{message.text}</Text>
       {status === 'accepted' ? (
         <View style={local.cardButtons}>
           <Text style={local.started}>Poll started</Text>
           {pollId !== null && (
-            <View style={local.cardButton}>
-              <Button title="Open poll" variant="secondary" onPress={() => router.push(`/trip/${tripId}/polls/${pollId}`)} />
-            </View>
+            <PillButton title="Open poll" variant="outline" onPress={() => router.push(`/trip/${tripId}/polls/${pollId}`)} style={local.cardButton} />
           )}
         </View>
       ) : (
         <>
           {(start.isError || dismiss.isError) && <ErrorText>{errorMessage(start.error ?? dismiss.error)}</ErrorText>}
           <View style={local.cardButtons}>
-            <View style={local.cardButton}>
-              <Button title="Start poll" busy={start.isPending} onPress={() => start.mutate()} />
-            </View>
-            <View style={local.cardButton}>
-              <Button title="Not now" variant="secondary" busy={dismiss.isPending} onPress={() => dismiss.mutate()} />
-            </View>
+            <PillButton title="Not now" variant="outline" busy={dismiss.isPending} disabled={start.isPending} onPress={() => dismiss.mutate()} style={local.cardButton} />
+            <PillButton title="Start poll" busy={start.isPending} disabled={dismiss.isPending} onPress={() => start.mutate()} style={local.cardButton} />
           </View>
         </>
       )}
@@ -223,50 +225,51 @@ function AssistantCard({ message, tripId }: { message: ChatMessage; tripId: numb
 }
 
 const local = StyleSheet.create({
-  card: { alignSelf: 'stretch', backgroundColor: colors.card, borderColor: colors.accent, borderWidth: 2, borderRadius: 18, padding: 14, gap: 8, marginVertical: 4 },
-  cardLabel: { color: colors.muted, fontSize: 13, fontWeight: '700' },
-  cardText: { color: colors.ink, fontSize: 16, lineHeight: 22 },
-  cardButtons: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  card: { alignSelf: 'stretch', backgroundColor: colors.card, borderColor: colors.rule, borderWidth: 1, borderRadius: layout.radius, padding: 16, gap: 10, marginVertical: 6 },
+  cardText: { color: colors.ink, fontSize: 15, lineHeight: 22 },
+  cardButtons: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   cardButton: { flex: 1 },
-  started: { flex: 1, color: colors.ink, fontSize: 15, fontWeight: '700' },
+  started: { flex: 1, color: colors.ink, fontSize: 15, fontFamily: fonts.heading },
   dismissed: { alignSelf: 'center', color: colors.muted, fontSize: 13, marginVertical: 4 },
   screen: { flex: 1, backgroundColor: colors.paper },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: layout.gutter, paddingTop: 8, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: colors.selected },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, gap: 12 },
-  list: { paddingHorizontal: 12, paddingVertical: 12, gap: 6 },
-  older: { paddingBottom: 8, gap: 6 },
-  day: { alignSelf: 'center', color: colors.muted, fontSize: 13, fontWeight: '600', marginVertical: 8 },
+  list: { paddingHorizontal: 16, paddingVertical: 12, gap: 6 },
+  older: { paddingBottom: 8, gap: 6, alignItems: 'center' },
+  olderButton: { alignSelf: 'center' },
+  day: { alignSelf: 'center', color: colors.muted, fontSize: 12, fontWeight: '600', marginVertical: 8, backgroundColor: colors.notice,
+    borderRadius: layout.pill, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 3 },
   bubbleWrap: { maxWidth: '82%', gap: 2 },
   mineWrap: { alignSelf: 'flex-end' },
   theirsWrap: { alignSelf: 'flex-start' },
-  name: { color: colors.muted, fontSize: 13, fontWeight: '700', marginLeft: 12, marginTop: 6 },
-  bubble: { borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8, gap: 4 },
+  name: { color: colors.muted, fontSize: 12, fontWeight: '600', marginLeft: 14, marginTop: 6 },
+  bubble: { borderRadius: 22, paddingHorizontal: 16, paddingVertical: 10, gap: 4 },
   mine: { backgroundColor: colors.ink, borderBottomRightRadius: 6 },
-  theirs: { backgroundColor: colors.card, borderColor: colors.rule, borderWidth: 1, borderBottomLeftRadius: 6 },
-  text: { color: colors.ink, fontSize: 16, lineHeight: 22 },
+  theirs: { backgroundColor: colors.selected, borderBottomLeftRadius: 6 },
+  text: { color: colors.ink, fontSize: 15, lineHeight: 21 },
   mineText: { color: colors.paper },
   meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 },
-  chip: { backgroundColor: colors.accent, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 },
-  chipText: { color: colors.ink, fontSize: 13, fontWeight: '700' },
-  time: { color: colors.muted, fontSize: 12 },
-  mineTime: { color: colors.rule },
-  composer: { borderTopColor: colors.rule, borderTopWidth: 1, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 6, gap: 4 },
-  inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  chip: { minHeight: 28, justifyContent: 'center' },
+  time: { color: colors.muted, fontSize: 11 },
+  mineTime: { color: colors.lavender },
+  composer: { borderTopColor: colors.selected, borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 6, gap: 4, backgroundColor: colors.paper },
+  inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
   input: {
     flex: 1,
     minHeight: 48,
     maxHeight: 140,
+    fontFamily: fonts.body,
     backgroundColor: colors.card,
     borderColor: colors.rule,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderRadius: 24,
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingVertical: 12,
     color: colors.ink,
-    fontSize: 16,
+    fontSize: 15,
   },
-  send: { minHeight: 48, minWidth: 48, borderRadius: 24, paddingHorizontal: 18, backgroundColor: colors.ink, justifyContent: 'center', alignItems: 'center' },
-  sendText: { color: colors.paper, fontSize: 16, fontWeight: '700' },
+  send: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.accent, justifyContent: 'center', alignItems: 'center' },
   inactive: { opacity: 0.45 },
   pressed: { opacity: 0.8 },
-  hint: { color: colors.muted, fontSize: 13, paddingHorizontal: 4 },
+  hint: { color: colors.muted, fontSize: 12, paddingHorizontal: 6 },
 });

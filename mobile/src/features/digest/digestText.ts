@@ -40,3 +40,31 @@ export function tomorrowChipLabel(tomorrow: TomorrowPlan): string | null {
   const more = tomorrow.items.length > 1 ? ` (+${tomorrow.items.length - 1})` : '';
   return `Tomorrow: ${first.title}${time}${more}`;
 }
+
+/** The header pill of the "What you missed" screen: "Away for 3 days", "Away for 5 hours".
+ * Null under an hour away or when the date can't be read (nothing worth saying, never a guess). */
+export function awayLabel(sinceIso: string, nowMs: number = Date.now()): string | null {
+  const minutes = Math.floor((nowMs - new Date(sinceIso).getTime()) / 60_000);
+  if (Number.isNaN(minutes) || minutes < 60) return null;
+  if (minutes < 24 * 60) return `Away for ${count(Math.floor(minutes / 60), 'hour')}`;
+  return `Away for ${count(Math.floor(minutes / (24 * 60)), 'day')}`;
+}
+
+type DigestCounts = {
+  decisions: readonly unknown[];
+  open_polls: readonly unknown[];
+  counts: { new_expenses: number };
+  lines: readonly string[];
+};
+
+/** One line under "What you missed": "2 new decisions, 1 open vote and a balance update."
+ * Falls back to the first line of the summary, then to a plain invitation. */
+export function digestSummary(digest: DigestCounts): string {
+  const parts: string[] = [];
+  if (digest.decisions.length) parts.push(`${count(digest.decisions.length, 'new decision')}`);
+  if (digest.open_polls.length) parts.push(`${count(digest.open_polls.length, 'open vote')}`);
+  if (digest.counts.new_expenses) parts.push('a balance update');
+  if (parts.length === 0) return digest.lines[0] ?? 'View trip updates';
+  const last = parts.pop() as string;
+  return `${parts.length ? `${parts.join(', ')} and ` : ''}${last}.`;
+}

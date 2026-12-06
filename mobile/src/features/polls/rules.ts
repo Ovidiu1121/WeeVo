@@ -180,7 +180,7 @@ export function newPollProblem(question: string, labels: readonly string[]): str
 export function priceText(value: number): string {
   const rounded = Math.round(value * 100) / 100;
   const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
-  return `${text} lei`;
+  return `${text} RON`;
 }
 
 /** Bar width for an option: its share of the votes cast, 0–100. */
@@ -207,4 +207,24 @@ export function easProjectId(expoConfig: unknown): string | null {
   const extra = (expoConfig as { extra?: { eas?: { projectId?: unknown } } } | null | undefined)?.extra;
   const id = extra?.eas?.projectId;
   return typeof id === 'string' && id.trim() !== '' ? id.trim() : null;
+}
+
+/** The bell panel of an open poll: who is still missing, as a number only (brief §8).
+ * "2 people haven't voted yet — we'll remind them for you"; after the 3rd reminder nothing more is sent. */
+export function waitingText(notVoted: number, remindersSent: number): string {
+  if (notVoted <= 0) return 'Everyone has voted';
+  const who = notVoted === 1 ? "1 person hasn't" : `${notVoted} people haven't`;
+  return remindersSent >= 3
+    ? `${who} voted yet — all 3 reminders have been sent`
+    : `${who} voted yet — we'll remind them for you`;
+}
+
+/** The rule for people who don't vote, as this app applies it (shown on every open poll). */
+export const NON_VOTER_RULE = "If you don't vote after 3 reminders, you're left out: only the votes cast count.";
+
+/** "~90 lei" for the poll card when its options share one price estimate; null otherwise. */
+export function pollPriceText(options: readonly { price_estimate: number | null }[]): string | null {
+  const prices = new Set(options.map(option => option.price_estimate).filter((price): price is number => price !== null));
+  if (prices.size !== 1) return null;
+  return `~${priceText([...prices][0])}`;
 }

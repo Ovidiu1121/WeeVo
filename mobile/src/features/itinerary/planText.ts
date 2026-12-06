@@ -96,8 +96,8 @@ export function whenLabel(item: PlanItem): string {
 }
 
 export function sourceLabel(source: ItemSource): string {
-  if (source === 'poll') return 'from a poll';
-  if (source === 'feed') return 'from TikTok';
+  if (source === 'poll') return 'from a vote';
+  if (source === 'feed') return 'from the feed';
   return 'added by hand';
 }
 

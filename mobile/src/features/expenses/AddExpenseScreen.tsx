@@ -4,9 +4,11 @@ import { useState } from 'react';
 import { Text } from '../../Typography';
 import { Keyboard, StyleSheet, View } from 'react-native';
 import { endpoints, errorMessage, type Member } from '../../api';
+import { formatDateRange } from '../../dates';
 import { useSession } from '../../session';
-import { colors } from '../../theme';
-import { Button, ErrorText, Field, Muted, Screen } from '../../ui';
+import { icons, InfoPanel, PillButton, ScreenHeader, Title } from '../../design';
+import { colors, layout } from '../../theme';
+import { ErrorText, Field, Muted, Screen } from '../../ui';
 import { addExpense, expenseError, expensesKey } from './api';
 import { Chip, chipRow } from './Chip';
 import {
@@ -25,8 +27,10 @@ export function AddExpenseScreen({ tripId }: { tripId: number }) {
   const trip = useQuery({ queryKey: ['trip', tripId], queryFn: () => endpoints.trip(tripId) });
 
   return (
-    <Screen>
-      <Stack.Screen options={{ title: 'New expense' }} />
+    <Screen full>
+      <Stack.Screen options={{ headerShown: false }} />
+      <ScreenHeader back={`/trip/${tripId}/expenses`} />
+      <Title subtitle={trip.data ? `${trip.data.destination} • ${formatDateRange(trip.data.start_date, trip.data.end_date)}` : undefined}>New expense</Title>
       {trip.isPending && <Muted>Loading…</Muted>}
       {trip.isError && <ErrorText>{errorMessage(trip.error)}</ErrorText>}
       {trip.data && myId !== undefined && <ExpenseForm tripId={tripId} members={trip.data.members} myId={myId} />}
@@ -110,7 +114,7 @@ function ExpenseForm({ tripId, members, myId }: { tripId: number; members: Membe
           <Chip
             key={code}
             role="radio"
-            label={code === 'RON' ? 'lei' : 'euro'}
+            label={code === 'RON' ? 'RON' : 'EUR'}
             selected={currency === code}
             onPress={() => {
               setCurrency(code);
@@ -119,7 +123,7 @@ function ExpenseForm({ tripId, members, myId }: { tripId: number; members: Membe
           />
         ))}
       </View>
-      {currency === 'EUR' && <Muted>Balances are in lei: euros are converted at the app's fixed rate.</Muted>}
+      {currency === 'EUR' && <InfoPanel icon={icons.info} tone="notice">Balances are in RON: euros are converted at the app's fixed rate.</InfoPanel>}
 
       <Text style={styles.label}>Who paid</Text>
       <View style={chipRow} accessibilityRole="radiogroup" accessibilityLabel="Who paid">
@@ -145,7 +149,7 @@ function ExpenseForm({ tripId, members, myId }: { tripId: number; members: Membe
 
       {split === 'equal' ? (
         <>
-          <Muted>Who shares the cost:</Muted>
+          <Text style={styles.label}>Who shares the cost</Text>
           <View style={chipRow}>
             {members.map(member => (
               <Chip key={member.id} label={name(member)} selected={participants.includes(member.id)} onPress={() => toggle(member.id)} />
@@ -179,13 +183,13 @@ function ExpenseForm({ tripId, members, myId }: { tripId: number; members: Membe
 
       {formError && <ErrorText>{formError}</ErrorText>}
       {save.isError && <ErrorText>{expenseError(save.error)}</ErrorText>}
-      <Button title="Save expense" busy={save.isPending} onPress={submit} />
+      <PillButton title="Save expense" size="lg" busy={save.isPending} onPress={submit} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  form: { gap: 14 },
-  label: { color: colors.ink, fontSize: 14, fontWeight: '600', marginTop: 4 },
-  hint: { color: colors.ink, backgroundColor: colors.notice, borderRadius: 12, padding: 12, fontSize: 15, fontWeight: '600' },
+  form: { gap: 14, marginTop: 4 },
+  label: { color: colors.ink, fontSize: 14, fontWeight: '600', marginTop: 6 },
+  hint: { color: colors.ink, backgroundColor: colors.notice, borderRadius: layout.radius, paddingHorizontal: 18, paddingVertical: 14, fontSize: 14, fontWeight: '600', overflow: 'hidden' },
 });

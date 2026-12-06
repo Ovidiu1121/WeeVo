@@ -24,14 +24,14 @@ export function formatAmount(amount: number): string {
 }
 
 export function formatLei(amount: number): string {
-  return `${formatAmount(amount)} lei`;
+  return `${formatAmount(amount)} RON`;
 }
 
 export function checkBudget(input: string): { amount: number } | { error: string } {
   const amount = parseLei(input);
-  if (amount === null) return { error: 'Enter the amount in lei, for example 1,500.' };
+  if (amount === null) return { error: 'Enter the amount in RON, for example 1,500.' };
   if (amount === 0) return { error: 'The budget must be more than 0.' };
-  if (amount > 1_000_000) return { error: 'The budget can be at most 1,000,000 lei.' };
+  if (amount > 1_000_000) return { error: 'The budget can be at most 1,000,000 RON.' };
   return { amount };
 }
 

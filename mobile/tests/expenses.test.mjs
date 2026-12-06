@@ -44,14 +44,14 @@ test('parseAmount refuses what it cannot read for sure', () => {
 });
 
 test('formatCents writes English amounts', () => {
-  assert.equal(formatCents(124000), '1,240 lei');
-  assert.equal(formatCents(4550), '45.50 lei');
-  assert.equal(formatCents(3334), '33.34 lei');
-  assert.equal(formatCents(12000), '120 lei');
-  assert.equal(formatCents(100), '1 leu');
-  assert.equal(formatCents(5), '0.05 lei');
-  assert.equal(formatCents(123456789), '1,234,567.89 lei');
-  assert.equal(formatCents(-4500), '-45 lei');
+  assert.equal(formatCents(124000), '1,240 RON');
+  assert.equal(formatCents(4550), '45.50 RON');
+  assert.equal(formatCents(3334), '33.34 RON');
+  assert.equal(formatCents(12000), '120 RON');
+  assert.equal(formatCents(100), '1 RON');
+  assert.equal(formatCents(5), '0.05 RON');
+  assert.equal(formatCents(123456789), '1,234,567.89 RON');
+  assert.equal(formatCents(-4500), '-45 RON');
   assert.equal(formatCents(2000, 'EUR'), '€20');
   assert.equal(formatCents(1250, 'EUR'), '€12.50');
 });
@@ -60,7 +60,7 @@ test('amounts from the API become exact cents', () => {
   assert.equal(toCents(33.34), 3334);
   assert.equal(toCents(0.1 + 0.2), 30);
   assert.equal(toCents(-66.63), -6663);
-  assert.equal(formatMoney(45.5), '45.50 lei');
+  assert.equal(formatMoney(45.5), '45.50 RON');
   assert.equal(formatMoney(100, 'EUR'), '€100');
 });
 
@@ -83,19 +83,19 @@ test('remainingCents tracks the custom split live', () => {
 });
 
 test('remainingLabel says what is left', () => {
-  assert.equal(remainingLabel(1950, 'RON'), 'Left to split: 19.50 lei');
+  assert.equal(remainingLabel(1950, 'RON'), 'Left to split: 19.50 RON');
   assert.equal(remainingLabel(-1000, 'EUR'), '€10 over the total');
   assert.equal(remainingLabel(0, 'RON'), 'Fully split');
 });
 
 test('positionLabel uses the words from the brief', () => {
-  assert.equal(positionLabel(120.5), 'You get back 120.50 lei');
-  assert.equal(positionLabel(-80), 'You owe 80 lei');
+  assert.equal(positionLabel(120.5), 'You get back 120.50 RON');
+  assert.equal(positionLabel(-80), 'You owe 80 RON');
   assert.equal(positionLabel(0), 'All settled');
   assert.equal(positionLabel(-0.001), 'All settled');
-  assert.equal(positionLabel(-66.63), 'You owe 66.63 lei');
-  assert.equal(balanceLabel(120.5), '+120.50 lei');
-  assert.equal(balanceLabel(-80), '-80 lei');
+  assert.equal(positionLabel(-66.63), 'You owe 66.63 RON');
+  assert.equal(balanceLabel(120.5), '+120.50 RON');
+  assert.equal(balanceLabel(-80), '-80 RON');
   assert.equal(balanceLabel(0.004), 'settled');
 });
 
@@ -105,9 +105,9 @@ const cristi = { id: 3, name: 'Cristi' };
 
 test('transferLabel speaks to you when the transfer is yours', () => {
   const transfer = { from: cristi, to: ana, amount_ron: 80 };
-  assert.equal(transferLabel(transfer, 3), 'You pay Ana 80 lei');
-  assert.equal(transferLabel(transfer, 1), 'Cristi pays you 80 lei');
-  assert.equal(transferLabel(transfer, 2), 'Cristi pays Ana 80 lei');
+  assert.equal(transferLabel(transfer, 3), 'You pay Ana 80 RON');
+  assert.equal(transferLabel(transfer, 1), 'Cristi pays you 80 RON');
+  assert.equal(transferLabel(transfer, 2), 'Cristi pays Ana 80 RON');
 });
 
 test('your transfers come first', () => {
@@ -169,10 +169,10 @@ test('buildExpense checks that a custom split adds up', () => {
 });
 
 test('perPersonLabel previews the equal split', () => {
-  assert.equal(perPersonLabel(9000, 3, 'RON'), '30 lei per person');
-  assert.equal(perPersonLabel(10000, 3, 'RON'), '33.33–33.34 lei per person');
+  assert.equal(perPersonLabel(9000, 3, 'RON'), '30 RON per person');
+  assert.equal(perPersonLabel(10000, 3, 'RON'), '33.33–33.34 RON per person');
   assert.equal(perPersonLabel(5000, 2, 'EUR'), '€25 per person');
-  assert.equal(perPersonLabel(5000, 1, 'RON'), 'The whole amount: 50 lei');
+  assert.equal(perPersonLabel(5000, 1, 'RON'), 'The whole amount: 50 RON');
   assert.equal(perPersonLabel(5000, 0, 'RON'), '');
 });
 

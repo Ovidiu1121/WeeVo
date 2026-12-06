@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Text } from '../../../../src/Typography';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { endpoints, errorMessage } from '../../../../src/api';
+import { formatDateRange } from '../../../../src/dates';
+import { Icon, icons, InfoPanel, Pill, PillButton, ScreenHeader, text, Title } from '../../../../src/design';
 import { Chip, ChipGroup, SwitchRow } from '../../../../src/features/polls/components';
 import { useCreatePoll } from '../../../../src/features/polls/hooks';
 import {
@@ -18,7 +19,8 @@ import {
   type PollKind,
 } from '../../../../src/features/polls/rules';
 import { colors } from '../../../../src/theme';
-import { Button, ErrorText, Field, Muted, Screen, styles as ui } from '../../../../src/ui';
+import { Text } from '../../../../src/Typography';
+import { ErrorText, Field, Screen, styles as ui } from '../../../../src/ui';
 
 export default function NewPoll() {
   const tripId = Number(useLocalSearchParams<{ id: string }>().id);
@@ -40,7 +42,7 @@ export default function NewPoll() {
     ? 'The group only sees how many voted. Totals appear when the poll closes, names never.'
     : `An anonymous poll needs at least ${MIN_ANONYMOUS_MEMBERS} members; there are ${memberCount} of you now. With 2 people, each would know what the other voted.`;
 
-  const setLabel = (index: number, text: string) => setLabels(current => current.map((label, i) => (i === index ? text : label)));
+  const setLabel = (index: number, value: string) => setLabels(current => current.map((label, i) => (i === index ? value : label)));
   const removeLabel = (index: number) => setLabels(current => current.filter((_, i) => i !== index));
 
   function submit() {
@@ -60,8 +62,14 @@ export default function NewPoll() {
   }
 
   return (
-    <Screen>
-      <Stack.Screen options={{ title: 'New poll' }} />
+    <Screen full>
+      <Stack.Screen options={{ headerShown: false }} />
+      <ScreenHeader
+        back={`/trip/${tripId}/polls`}
+        right={<Pill tone="notice" icon={isAnonymous ? icons.lock : 'people-outline'}>{isAnonymous ? 'Anonymous vote' : 'Public vote'}</Pill>}
+      />
+      <Title subtitle={trip.data ? `${trip.data.destination} • ${formatDateRange(trip.data.start_date, trip.data.end_date)}` : undefined}>New poll</Title>
+
       <Field
         label="Question"
         placeholder="e.g. Shall we go to the Albertina Museum?"
@@ -84,9 +92,9 @@ export default function NewPoll() {
             <TextInput
               accessibilityLabel={`Option ${index + 1}`}
               placeholder={`Option ${index + 1}`}
-              placeholderTextColor="#8A9A90"
+              placeholderTextColor={colors.rule}
               value={label}
-              onChangeText={text => setLabel(index, text)}
+              onChangeText={value => setLabel(index, value)}
               maxLength={120}
               style={[ui.input, local.optionInput]}
             />
@@ -97,25 +105,31 @@ export default function NewPoll() {
                 onPress={() => removeLabel(index)}
                 style={({ pressed }) => [local.remove, pressed && local.pressed]}
               >
-                <Text style={local.removeText}>✕</Text>
+                <Icon name="close" size={20} />
               </Pressable>
             )}
           </View>
         ))}
         <View style={local.optionActions}>
-          <Chip
-            label="+ Add another option"
-            selected={false}
+          <PillButton
+            title="Add another option"
+            variant="soft"
+            size="md"
+            icon={icons.add}
+            disabled={labels.length >= MAX_NEW_POLL_OPTIONS}
             onPress={() => labels.length < MAX_NEW_POLL_OPTIONS && setLabels([...labels, ''])}
           />
-          <Chip label="Yes / No" selected={false} onPress={() => setLabels(['Yes', 'No'])} />
+          <PillButton title="Yes / No" variant="outline" size="md" onPress={() => setLabels(['Yes', 'No'])} />
         </View>
-        {labels.length >= MAX_NEW_POLL_OPTIONS && <Muted>At most {MAX_NEW_POLL_OPTIONS} options to start with; more can be added later.</Muted>}
+        {labels.length >= MAX_NEW_POLL_OPTIONS && (
+          <Text style={text.small}>At most {MAX_NEW_POLL_OPTIONS} options to start with; more can be added later.</Text>
+        )}
       </View>
 
       <SwitchRow
         label="Anonymous poll"
         hint={anonymousHint}
+        icon={icons.lock}
         value={isAnonymous}
         disabled={!anonymousAllowed}
         onChange={setAnonymous}
@@ -126,13 +140,14 @@ export default function NewPoll() {
           <Chip key={item.id} label={item.label} selected={preset === item.id} onPress={() => setPreset(item.id)} />
         ))}
       </ChipGroup>
-      <Muted>
+      <InfoPanel icon={icons.bell}>
         Anyone who hasn't voted gets 3 reminders from the app. At the deadline the poll closes by itself and only the votes cast count.
-      </Muted>
+      </InfoPanel>
 
       {problem && <ErrorText>{problem}</ErrorText>}
       {create.error && <ErrorText>{errorMessage(create.error)}</ErrorText>}
-      <Button title="Start poll" busy={create.isPending} onPress={submit} />
+      <View style={{ flexGrow: 1, minHeight: 8 }} />
+      <PillButton title="Start poll" size="lg" busy={create.isPending} onPress={submit} />
     </Screen>
   );
 }
@@ -148,9 +163,9 @@ const local = StyleSheet.create({
     borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: colors.rule,
+    backgroundColor: colors.card,
   },
-  removeText: { color: colors.ink, fontSize: 18, fontWeight: '700' },
   pressed: { opacity: 0.8 },
 });

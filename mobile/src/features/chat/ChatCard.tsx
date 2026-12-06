@@ -2,9 +2,9 @@ import { router } from 'expo-router';
 import { Text } from '../../Typography';
 import { StyleSheet, View } from 'react-native';
 import { errorMessage, type TripDetail } from '../../api';
+import { icons, PillButton, SectionCard, text } from '../../design';
 import { useSession } from '../../session';
-import { colors } from '../../theme';
-import { Button, Card, ErrorText, Muted } from '../../ui';
+import { ErrorText } from '../../ui';
 import { localClock, previewText } from './chatText';
 import { useMessages } from './useMessages';
 
@@ -15,34 +15,27 @@ export function ChatCard({ trip }: { trip: TripDetail }) {
   const last = messages.data?.at(-1);
 
   return (
-    <Card>
-      <Text accessibilityRole="header" style={local.title}>Chat</Text>
-      {messages.isPending && <Muted>Loading…</Muted>}
+    <SectionCard icon={icons.chat} title="Chat">
+      {messages.isPending && <Text style={text.small}>Loading…</Text>}
       {messages.isError && <ErrorText>{errorMessage(messages.error)}</ErrorText>}
-      {messages.data && !last && <Muted>No messages yet. Write the first one and send TikTok links with ideas.</Muted>}
+      {messages.data && !last && <Text style={text.body}>No messages yet. Write the first one and send TikTok links with ideas.</Text>}
       {last && session && (
         <View style={local.preview}>
-          <Text numberOfLines={2} style={local.previewText}>{previewText(last, session.user.id)}</Text>
-          <Text style={local.time}>{localClock(last.created_at)}</Text>
+          <Text numberOfLines={2} style={[text.body, local.previewText]}>{previewText(last, session.user.id)}</Text>
+          <Text style={text.small}>{localClock(last.created_at)}</Text>
         </View>
       )}
       <View style={local.buttons}>
-        <View style={local.button}>
-          <Button title="Chat" onPress={() => router.push(`/trip/${trip.id}/chat`)} />
-        </View>
-        <View style={local.button}>
-          <Button title="TikTok feed" variant="secondary" onPress={() => router.push(`/trip/${trip.id}/feed`)} />
-        </View>
+        <PillButton title="Chat" icon={icons.chat} onPress={() => router.push(`/trip/${trip.id}/chat`)} style={local.button} />
+        <PillButton title="TikTok feed" icon={icons.play} variant="outline" onPress={() => router.push(`/trip/${trip.id}/feed`)} style={local.button} />
       </View>
-    </Card>
+    </SectionCard>
   );
 }
 
 const local = StyleSheet.create({
-  title: { color: colors.ink, fontSize: 17, fontWeight: '700' },
   preview: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  previewText: { flex: 1, color: colors.ink, fontSize: 15, lineHeight: 21 },
-  time: { color: colors.muted, fontSize: 13, lineHeight: 21 },
-  buttons: { flexDirection: 'row', gap: 8 },
-  button: { flex: 1 },
+  previewText: { flex: 1 },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  button: { flexGrow: 1, flexBasis: 130 },
 });

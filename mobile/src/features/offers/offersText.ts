@@ -27,11 +27,22 @@ function groupThousands(amount: number): string {
   return String(Math.round(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-/** "~450 lei/person · estimate, per person, 3 nights"; null when the price is unknown (nothing is shown). */
+/** What a price note adds to the price: "estimate, per person, 3 nights" → "3 nights"; null when nothing. */
+export function priceDetail(note: string | null): string | null {
+  if (!note) return null;
+  const parts = note
+    .split(',')
+    .map(part => part.trim().replace(/\s*per person$/i, '').trim())
+    .filter(part => part !== '' && !/^(an? )?(rough )?estimated?$/i.test(part));
+  return parts.length > 0 ? parts.join(', ') : null;
+}
+
+/** "~450 RON / person · 3 nights"; null when the price is unknown (nothing is shown). */
 export function priceLine(offer: Pick<Offer, 'price_ron' | 'price_note'>): string | null {
   if (offer.price_ron === null) return null;
-  const price = `~${groupThousands(offer.price_ron)} lei/person`;
-  return offer.price_note ? `${price} · ${offer.price_note}` : price;
+  const price = `~${groupThousands(offer.price_ron)} RON / person`;
+  const detail = priceDetail(offer.price_note);
+  return detail ? `${price} · ${detail}` : price;
 }
 
 /** With the switch on, only offers the group can afford stay; unpriced offers (fits_group null) stay too. */

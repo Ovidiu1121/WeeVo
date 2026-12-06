@@ -157,8 +157,8 @@ test('a new poll needs a question and two different options', () => {
 });
 
 test('prices and result bars', () => {
-  assert.equal(priceText(120), '120 lei');
-  assert.equal(priceText(120.5), '120.50 lei');
+  assert.equal(priceText(120), '120 RON');
+  assert.equal(priceText(120.5), '120.50 RON');
   assert.equal(sharePercent(2, 3), 67);
   assert.equal(sharePercent(0, 0), 0);
 });
@@ -169,4 +169,20 @@ test('the EAS project id comes from app.json extra.eas.projectId, when eas init 
   assert.equal(easProjectId({ extra: { eas: { projectId: '' } } }), null);
   assert.equal(easProjectId({}), null);
   assert.equal(easProjectId(null), null);
+});
+
+test('waitingText counts non-voters and the reminders', async () => {
+  const { waitingText } = await import('../src/features/polls/rules.ts');
+  assert.equal(waitingText(2, 0), "2 people haven't voted yet — we'll remind them for you");
+  assert.equal(waitingText(1, 2), "1 person hasn't voted yet — we'll remind them for you");
+  assert.equal(waitingText(1, 3), "1 person hasn't voted yet — all 3 reminders have been sent");
+  assert.equal(waitingText(0, 1), 'Everyone has voted');
+});
+
+test('pollPriceText shows one shared price only', async () => {
+  const { pollPriceText } = await import('../src/features/polls/rules.ts');
+  assert.equal(pollPriceText([{ price_estimate: 90 }, { price_estimate: null }]), '~90 RON');
+  assert.equal(pollPriceText([{ price_estimate: 90 }, { price_estimate: 90 }]), '~90 RON');
+  assert.equal(pollPriceText([{ price_estimate: 90 }, { price_estimate: 120 }]), null);
+  assert.equal(pollPriceText([{ price_estimate: null }]), null);
 });

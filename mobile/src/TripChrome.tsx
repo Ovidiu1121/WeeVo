@@ -1,9 +1,11 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, usePathname } from 'expo-router';
 import { Text } from './Typography';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from './theme';
 
+// The tab icons are the line icons exported from the Figma design (assets/weevo), tinted per state.
 const tabs = [
   { title: 'Home', path: '', icon: require('../assets/weevo/home.png') },
   { title: 'Feed', path: '/feed', icon: require('../assets/weevo/feed.png') },
@@ -12,6 +14,7 @@ const tabs = [
   { title: 'Money', path: '/expenses', icon: require('../assets/weevo/money.png') },
 ];
 
+/** The plum bottom bar of the trip screens, with the raised orange „+" (new poll) in the middle. */
 export function TripDock() {
   const path = usePathname();
   const inset = useSafeAreaInsets();
@@ -20,30 +23,34 @@ export function TripDock() {
   return <View style={[s.dock, { paddingBottom: inset.bottom }]}>
     {tabs.map(tab => {
       const current = match[2] === tab.path;
-      const tint = current ? colors.accent : colors.lavender;
+      const tint = current ? colors.accent : colors.paper;
       return <Pressable key={tab.title} accessibilityRole="button" accessibilityLabel={tab.title}
         accessibilityState={{ selected: current }} style={s.item}
         onPress={() => { if (!current) router.navigate(`${match[1]}${tab.path}`); }}>
-        {tab.icon ? <><Image source={tab.icon} resizeMode="contain" style={{ width: 23, height: 23, tintColor: tint }} />
-          <Text style={[s.label, { color: tint }]}>{tab.title}</Text></> : <View style={s.plus}><Text style={s.plusText}>+</Text></View>}
+        {tab.icon ? <>
+          <Image source={tab.icon} resizeMode="contain" style={{ width: 22, height: 22, tintColor: tint }} />
+          <Text style={[s.label, { color: tint }]}>{tab.title}</Text>
+        </> : <View style={s.plus}><Ionicons name="add" size={32} color={colors.ink} accessible={false} /></View>}
       </Pressable>;
     })}
   </View>;
 }
 
+/** The round back button (top-left of detail screens). */
 export function Back({ to = '/' }: { to?: string }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.canGoBack() ? router.back() : router.replace(to)}
-    style={s.back}><Text style={s.arrow}>←</Text></Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityLabel="Go back" hitSlop={4}
+    onPress={() => router.canGoBack() ? router.back() : router.replace(to)}
+    style={({ pressed }) => [s.back, pressed && { opacity: 0.7 }]}>
+    <Ionicons name="arrow-back" size={22} color={colors.ink} accessible={false} />
+  </Pressable>;
 }
 
 const s = StyleSheet.create({
-  dock: { flexDirection: 'row', backgroundColor: colors.ink, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
-  item: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center' },
-  label: { fontSize: 11, fontWeight: '600' },
-  plus: { marginTop: -32, backgroundColor: colors.accent, width: 54, height: 54, borderRadius: 27,
+  dock: { flexDirection: 'row', backgroundColor: colors.ink, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 6 },
+  item: { flex: 1, minHeight: 62, alignItems: 'center', justifyContent: 'center', gap: 3, paddingTop: 6, paddingBottom: 4 },
+  label: { fontSize: 12, fontWeight: '600' },
+  plus: { marginTop: -36, backgroundColor: colors.accent, width: 58, height: 58, borderRadius: 29,
     borderWidth: 4, borderColor: colors.paper, alignItems: 'center', justifyContent: 'center' },
-  plusText: { color: colors.ink, fontSize: 31, lineHeight: 36 },
-  back: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', borderWidth: 1,
-    borderColor: colors.rule, backgroundColor: colors.card },
-  arrow: { fontSize: 24, color: colors.ink },
+  back: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1,
+    borderColor: colors.rule, backgroundColor: colors.paper },
 });

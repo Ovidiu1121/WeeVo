@@ -1,16 +1,17 @@
 import { type ReactNode } from 'react';
-import { Text } from '../../Typography';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
-import { colors, fonts } from '../../theme';
-import { Card, Muted } from '../../ui';
+import { Icon, icons, ListCard, Pill, text, type IconName } from '../../design';
+import { colors, fonts, layout } from '../../theme';
+import { Text } from '../../Typography';
 import type { Poll, PollOption } from './api';
-import { closesInText, kindLabel, outcomeText, priceText, sharePercent, votedCountText } from './rules';
+import { outcomeText, priceText, sharePercent, timeLeftText, votedCountText } from './rules';
 
 /** One choice in a group of chips (kind, deadline): a radio button that looks like a pill. */
 export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="radio"
+      accessibilityLabel={label}
       accessibilityState={{ checked: selected }}
       onPress={onPress}
       style={({ pressed }) => [local.chip, selected && local.chipSelected, pressed && local.pressed]}
@@ -36,12 +37,14 @@ export function SwitchRow({
   label,
   hint,
   value,
+  icon,
   disabled = false,
   onChange,
 }: {
   label: string;
   hint: string;
   value: boolean;
+  icon?: IconName;
   disabled?: boolean;
   onChange: (value: boolean) => void;
 }) {
@@ -55,9 +58,10 @@ export function SwitchRow({
       onPress={() => onChange(!value)}
       style={({ pressed }) => [local.switchRow, pressed && local.pressed]}
     >
+      {icon && <Icon name={icon} size={20} />}
       <View style={local.switchText}>
         <Text style={[local.groupLabel, disabled && local.dimmed]}>{label}</Text>
-        <Muted>{hint}</Muted>
+        <Text style={text.small}>{hint}</Text>
       </View>
       <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         <Switch
@@ -71,75 +75,69 @@ export function SwitchRow({
   );
 }
 
-export function Tag({ children, tone = 'plain' }: { children: ReactNode; tone?: 'plain' | 'accent' | 'outline' }) {
-  return <Text style={[local.tag, tone === 'accent' && local.tagAccent, tone === 'outline' && local.tagOutline]}>{children}</Text>;
+/** "Anonymous vote" (with the lock) or "Public vote": the lavender pill on poll cards. */
+export function PrivacyPill({ anonymous }: { anonymous: boolean }) {
+  return anonymous ? <Pill tone="notice" icon={icons.lock}>Anonymous vote</Pill> : <Pill tone="notice" icon="people-outline">Public vote</Pill>;
 }
 
-export function SectionTitle({ children }: { children: ReactNode }) {
-  return (
-    <Text accessibilityRole="header" style={local.section}>
-      {children}
-    </Text>
-  );
-}
-
-/** A poll in the list: open ones show progress and whether you voted, closed ones the outcome. */
+/** A poll in the list: open ones show progress, time left and whether you voted, closed ones the outcome. */
 export function PollRow({ poll, now, onPress }: { poll: Poll; now: number; onPress: () => void }) {
   const open = poll.status === 'open';
   const voted = poll.my_option_id !== null;
+  const msLeft = Date.parse(poll.deadline) - now;
+  const timeLeft = msLeft > 0 ? timeLeftText(msLeft) : 'closing';
   const count = votedCountText(poll.voted_count, poll.members);
-  const status = open ? `${count} · ${closesInText(poll.deadline, now)}` : count;
   const outcome = open ? (voted ? 'You voted' : "You haven't voted yet") : outcomeText(poll);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${poll.question}. ${status}. ${outcome}.`}
+    <ListCard
       onPress={onPress}
-      style={({ pressed }) => pressed && local.pressed}
+      label={`${poll.question}. ${count}. ${open ? `Closes in ${timeLeft}` : 'Closed'}. ${outcome}.`}
     >
-      <Card>
-        <View style={local.tags}>
-          <Tag>{kindLabel(poll.kind)}</Tag>
-          {poll.is_anonymous && <Tag>Anonymous</Tag>}
+      <View style={local.rowTop}>
+        <PrivacyPill anonymous={poll.is_anonymous} />
+        {open ? <Pill tone="peach" icon={icons.clock}>{timeLeft}</Pill> : <Pill tone="selected">Closed</Pill>}
+      </View>
+      <Text style={local.question}>{poll.question}</Text>
+      <View style={local.rowBottom}>
+        <Text style={[text.small, { flexShrink: 1 }]}>{count}</Text>
+        <View style={local.outcome}>
+          <Icon name={open ? (voted ? icons.check : 'ellipse-outline') : 'trophy-outline'} size={16} />
+          <Text style={local.outcomeText}>{outcome}</Text>
         </View>
-        <Text style={local.question}>{poll.question}</Text>
-        <Muted>{status}</Muted>
-        {open ? (
-          <View style={local.tags}>
-            <Tag tone={voted ? 'accent' : 'outline'}>{outcome}</Tag>
-          </View>
-        ) : (
-          <Text style={local.outcome}>{outcome}</Text>
-        )}
-      </Card>
-    </Pressable>
+      </View>
+    </ListCard>
   );
 }
 
-/** An option on the poll screen: a large radio row, with the results the server allows. */
+/** An option on the poll screen: a large radio row, with the results the server allows
+ * (an anonymous poll that is open sends no totals: the row then shows only your own vote). */
 export function OptionRow({
   option,
   poll,
   checked,
   canVote,
+  showPrice,
   onPress,
 }: {
   option: PollOption;
   poll: Poll;
   checked: boolean;
   canVote: boolean;
+  showPrice: boolean;
   onPress: () => void;
 }) {
   const mine = poll.my_option_id === option.id;
   const winner = poll.status === 'closed' && poll.winning_option_id === option.id;
+  const highlighted = canVote ? checked : winner;
   const details = [
-    option.price_estimate !== null ? `about ${priceText(option.price_estimate)}` : null,
+    showPrice && option.price_estimate !== null ? `about ${priceText(option.price_estimate)}` : null,
     option.feed_item_id !== null ? 'from the TikTok clips' : null,
-    mine ? 'your vote' : null,
   ].filter(Boolean);
   const votesText = option.votes === null ? '' : option.votes === 1 ? '1 vote' : `${option.votes} votes`;
   const voters = option.voters && option.voters.length > 0 ? option.voters.join(', ') : '';
-  const description = [option.label, ...details, votesText, voters, winner ? 'winner' : ''].filter(Boolean).join(', ');
+  const description = [option.label, ...details, mine ? 'your vote' : '', votesText, voters, winner ? 'winner' : '']
+    .filter(Boolean)
+    .join(', ');
 
   return (
     <Pressable
@@ -148,20 +146,25 @@ export function OptionRow({
       accessibilityState={{ checked, disabled: !canVote }}
       disabled={!canVote}
       onPress={onPress}
-      style={({ pressed }) => [
-        local.option,
-        checked && canVote && local.optionChecked,
-        winner && local.optionWinner,
-        pressed && local.pressed,
-      ]}
+      style={({ pressed }) => [local.option, highlighted && local.optionChecked, pressed && local.pressed]}
     >
-      {option.votes !== null && <View pointerEvents="none" style={[local.shareFill, {width: `${sharePercent(option.votes,poll.voted_count)}%`}]} />}
+      {option.votes !== null && (
+        <View pointerEvents="none" style={[local.shareFill, { width: `${sharePercent(option.votes, poll.voted_count)}%` }]} />
+      )}
       <View style={local.optionHead}>
+        {winner && <Icon name="trophy-outline" size={18} />}
         <Text style={local.optionLabel}>{option.label}</Text>
-        {option.votes !== null && <Text style={local.optionVotes}>{votesText}</Text>}
+        {option.votes !== null ? (
+          <Text style={local.optionVotes}>{votesText}</Text>
+        ) : mine ? (
+          <View style={local.mine}>
+            <Icon name={icons.check} size={16} />
+            <Text style={local.optionVotes}>Your vote</Text>
+          </View>
+        ) : null}
       </View>
       {details.length > 0 && <Text style={local.optionDetails}>{details.join(' · ')}</Text>}
-      {voters !== '' && <Text style={local.optionDetails}>{voters}</Text>}
+      {voters !== '' && <Text style={local.optionDetails}>{option.votes !== null && mine ? `Your vote · ${voters}` : voters}</Text>}
     </Pressable>
   );
 }
@@ -173,65 +176,51 @@ const local = StyleSheet.create({
   groupLabel: { color: colors.ink, fontSize: 14, fontWeight: '600' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
-    minHeight: 48,
+    minHeight: 44,
     paddingHorizontal: 16,
-    borderRadius: 24,
-    borderWidth: 1.5,
+    borderRadius: layout.pill,
+    borderWidth: 1,
     borderColor: colors.rule,
     backgroundColor: colors.card,
     justifyContent: 'center',
   },
-  chipSelected: { backgroundColor: colors.accent, borderColor: colors.ink },
-  chipText: { color: colors.ink, fontSize: 15, fontWeight: '600' },
-  chipTextSelected: { fontWeight: '700' },
+  chipSelected: { backgroundColor: colors.ink, borderColor: colors.ink },
+  chipText: { color: colors.ink, fontSize: 14, fontWeight: '600' },
+  chipTextSelected: { color: colors.paper },
   switchRow: {
-    minHeight: 54,
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     backgroundColor: colors.card,
     borderColor: colors.rule,
     borderWidth: 1,
-    borderRadius: 16,
-    padding: 14,
+    borderRadius: 20,
+    padding: 16,
   },
   switchText: { flex: 1, gap: 2 },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  tag: {
-    color: colors.ink,
-    backgroundColor: colors.notice,
-    borderRadius: 10,
-    overflow: 'hidden',
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  tagAccent: { backgroundColor: colors.accent },
-  tagOutline: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.ink },
-  section: { color: colors.ink, fontFamily: fonts.heading, fontWeight: 'bold', fontSize: 21, marginTop: 4 },
-  question: { color: colors.ink, fontSize: 18, fontWeight: '700' },
-  outcome: { color: colors.ink, fontSize: 16, fontWeight: '700' },
+  rowTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
+  rowBottom: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
+  question: { color: colors.ink, fontSize: 17, lineHeight: 23, fontFamily: fonts.heading, marginTop: 4 },
+  outcome: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 },
+  outcomeText: { color: colors.ink, fontSize: 13, fontWeight: '600', flexShrink: 1 },
   shareFill: { position: 'absolute', top: 0, left: 0, bottom: 0, backgroundColor: colors.selected },
   option: {
     overflow: 'hidden',
-    minHeight: 54,
+    minHeight: 56,
     backgroundColor: colors.card,
     borderColor: colors.rule,
     borderWidth: 1.5,
     borderRadius: 16,
-    padding: 14,
-    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 4,
     justifyContent: 'center',
   },
-  optionChecked: { borderColor: colors.ink, borderWidth: 2, backgroundColor: colors.notice },
-  optionWinner: { borderColor: colors.ink, backgroundColor: colors.accent },
-  optionHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.muted },
-  radioChecked: { borderColor: colors.ink, borderWidth: 7 },
-  optionLabel: { flex: 1, color: colors.ink, fontSize: 17, fontWeight: '600' },
-  optionVotes: { color: colors.ink, fontSize: 20, fontWeight: '700', fontFamily: fonts.heading },
-  optionDetails: { color: colors.muted, fontSize: 14 },
-  bar: { height: 8, borderRadius: 4, backgroundColor: colors.rule, overflow: 'hidden' },
-  barFill: { height: 8, borderRadius: 4, backgroundColor: colors.ink },
+  optionChecked: { borderColor: colors.ink, borderWidth: 2 },
+  optionHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  mine: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  optionLabel: { flex: 1, color: colors.ink, fontSize: 16, fontWeight: '600' },
+  optionVotes: { color: colors.ink, fontSize: 14, fontWeight: '600' },
+  optionDetails: { color: colors.muted, fontSize: 13 },
 });

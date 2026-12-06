@@ -1,8 +1,9 @@
 import { Text } from '../../Typography';
 import { Pressable, StyleSheet } from 'react-native';
-import { colors } from '../../theme';
+import { Icon } from '../../design';
+import { colors, layout } from '../../theme';
 
-/** A tappable pill: a choice (selected or not) or a shortcut to another screen. */
+/** A tappable pill: a choice (selected = plum fill, otherwise light lavender) or a shortcut to another screen. */
 export function Chip({
   label,
   onPress,
@@ -23,9 +24,10 @@ export function Chip({
       accessibilityState={selected === undefined ? undefined : { checked: selected, selected }}
       onPress={onPress}
       hitSlop={4}
-      style={({ pressed }) => [styles.chip, selected && styles.selected, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.chip, selected === undefined && styles.shortcut, selected && styles.selected, pressed && styles.pressed]}
     >
-      <Text style={[styles.text, selected && styles.selectedText]}>{selected ? `✓ ${label}` : label}</Text>
+      {selected && role === 'checkbox' && <Icon name="checkmark" size={16} color={colors.paper} />}
+      <Text numberOfLines={1} style={[styles.text, selected && styles.selectedText]}>{label}</Text>
     </Pressable>
   );
 }
@@ -33,17 +35,18 @@ export function Chip({
 const styles = StyleSheet.create({
   chip: {
     maxWidth: '100%',
-    minHeight: 48,
-    paddingHorizontal: 16,
-    borderRadius: 24,
-    borderWidth: 1.5,
-    borderColor: colors.ink,
-    backgroundColor: colors.card,
-    justifyContent: 'center',
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 18,
+    borderRadius: layout.pill,
+    backgroundColor: colors.notice,
   },
+  shortcut: { backgroundColor: colors.lavender },
   selected: { backgroundColor: colors.ink },
   pressed: { opacity: 0.75 },
-  text: { color: colors.ink, fontSize: 15, fontWeight: '600' },
+  text: { flexShrink: 1, color: colors.ink, fontSize: 14, fontWeight: '600' },
   selectedText: { color: colors.paper },
 });
 

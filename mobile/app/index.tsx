@@ -1,35 +1,43 @@
 import { useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import { Text } from '../src/Typography';
-import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { RefreshControl, StyleSheet, View } from 'react-native';
 import { endpoints, errorMessage, type TripSummary } from '../src/api';
 import { formatDateRange } from '../src/dates';
+import { Icon, icons, ListCard, Pill, PillButton, SectionLabel, Title, text } from '../src/design';
 import { AddPhoneCard } from '../src/features/invites/AddPhoneCard';
 import { InvitesSection } from '../src/features/invites/InvitesSection';
 import { useSession } from '../src/session';
 import { membersLabel } from '../src/text';
-import { colors } from '../src/theme';
-import { Brand, Button, Card, ErrorText, Heading, Muted, Screen } from '../src/ui';
+import { colors, fonts } from '../src/theme';
+import { Brand, ErrorText, Screen } from '../src/ui';
 
 export default function MyTrips() {
   const { session } = useSession();
   const trips = useQuery({ queryKey: ['trips'], queryFn: endpoints.myTrips });
 
   return (
-    <Screen refreshControl={<RefreshControl refreshing={trips.isRefetching} onRefresh={() => void trips.refetch()} />}>
-      <Brand />
-      <Heading>Hi, {session?.user.name}!</Heading>
+    <Screen full refreshControl={<RefreshControl refreshing={trips.isRefetching} onRefresh={() => void trips.refetch()} />}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <View style={local.header}>
+        <Brand />
+        <Pill icon={icons.lock}>Private trips</Pill>
+      </View>
+      <View style={{ marginTop: 8 }}>
+        <Title size="xl" subtitle="Your group trips, in one place.">{session?.user.name ? `Hi, ${session.user.name}!` : 'My trips'}</Title>
+      </View>
       <InvitesSection />
       <AddPhoneCard />
-      {trips.isPending && <Muted>Loading…</Muted>}
+      <SectionLabel>My trips</SectionLabel>
+      {trips.isPending && <Text style={text.small}>Loading…</Text>}
       {trips.error && <ErrorText>{errorMessage(trips.error)}</ErrorText>}
       {trips.data?.length === 0 && (
-        <Muted>You have no trips yet. Create one or join with the code from your friends.</Muted>
+        <Text style={text.body}>You have no trips yet. Create one or join with the code from your friends.</Text>
       )}
       {trips.data?.map(trip => <TripRow key={trip.id} trip={trip} />)}
       <View style={local.actions}>
-        <Button title="New trip" onPress={() => router.push('/new-trip')} />
-        <Button title="I have an invite code" variant="secondary" onPress={() => router.push('/join')} />
+        <PillButton title="New trip" icon={icons.add} size="lg" onPress={() => router.push('/new-trip')} />
+        <PillButton title="I have an invite code" variant="outline" size="lg" onPress={() => router.push('/join')} />
       </View>
     </Screen>
   );
@@ -37,28 +45,25 @@ export default function MyTrips() {
 
 function TripRow({ trip }: { trip: TripSummary }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Open trip ${trip.name}`}
-      onPress={() => router.push(`/trip/${trip.id}`)}
-      style={({ pressed }) => pressed && local.pressed}
-    >
-      <Card>
+    <ListCard label={`Open trip ${trip.name}`} onPress={() => router.push(`/trip/${trip.id}`)} style={local.trip}>
+      <View style={local.tripHead}>
         <Text style={local.name}>{trip.name}</Text>
-        <Muted>
-          {trip.destination} · {formatDateRange(trip.start_date, trip.end_date)}
-        </Muted>
-        <Muted>
-          {membersLabel(trip.member_count)}
-          {trip.role === 'owner' ? ' · you organize' : ''}
-        </Muted>
-      </Card>
-    </Pressable>
+        <Icon name={icons.forward} size={20} />
+      </View>
+      <Text style={text.body}>{trip.destination} • {formatDateRange(trip.start_date, trip.end_date)}</Text>
+      <View style={local.pills}>
+        <Pill tone="lavender">{membersLabel(trip.member_count)}</Pill>
+        {trip.role === 'owner' && <Pill tone="peach">You organize</Pill>}
+      </View>
+    </ListCard>
   );
 }
 
 const local = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 },
   actions: { gap: 10, marginTop: 8 },
-  name: { color: colors.ink, fontSize: 19, fontWeight: '700' },
-  pressed: { opacity: 0.8 },
+  trip: { gap: 8 },
+  tripHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  name: { flex: 1, color: colors.ink, fontFamily: fonts.heading, fontSize: 19, lineHeight: 25 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 },
 });

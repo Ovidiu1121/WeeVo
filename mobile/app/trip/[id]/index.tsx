@@ -2,15 +2,15 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Text } from '../../../src/Typography';
-import { Image, Pressable, RefreshControl, Share, StyleSheet, View } from 'react-native';
+import { Pressable, RefreshControl, Share, StyleSheet, View } from 'react-native';
 import { endpoints, errorMessage, type TripDetail } from '../../../src/api';
 import { formatDateRange } from '../../../src/dates';
+import { Avatar, AvatarStack, Icon, icons, Pill, PillButton, SectionLabel, Title, text } from '../../../src/design';
 import { readStatus, statusKey } from '../../../src/features/budget/api';
 import { ChatCard } from '../../../src/features/chat/ChatCard';
 import { DigestCard } from '../../../src/features/digest/DigestCard';
 import { handleFeatureEvent } from '../../../src/features/events';
-import { expensesKey, readExpenses } from '../../../src/features/expenses/api';
-import { positionLabel } from '../../../src/features/expenses/money';
+import { ExpensesCard } from '../../../src/features/expenses/ExpensesCard';
 import { FeedCard } from '../../../src/features/feed/FeedCard';
 import { InviteByPhoneCard } from '../../../src/features/invites/InviteByPhoneCard';
 import { ItineraryCard } from '../../../src/features/itinerary/ItineraryCard';
@@ -20,15 +20,20 @@ import { SuggestionsCard } from '../../../src/features/suggestions/SuggestionsCa
 import { useTripLive } from '../../../src/live';
 import { useSession } from '../../../src/session';
 import { membersLabel } from '../../../src/text';
-import { colors } from '../../../src/theme';
-import { Badge, Brand, Button, Card, ErrorText, Heading, Muted, Notice, Screen } from '../../../src/ui';
+import { colors, fonts, layout } from '../../../src/theme';
+import { Brand, Card, ErrorText, Muted, Notice, Screen } from '../../../src/ui';
+
+/** "4 friends": the design counts everyone in the trip, you included. */
+function friendsLabel(count: number): string {
+  return count === 1 ? 'Just you' : `${count} friends`;
+}
 
 export default function TripScreen() {
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const { session } = useSession();
   const queryClient = useQueryClient();
   const trip = useQuery({ queryKey: ['trip', id], queryFn: () => endpoints.trip(id) });
-  const [details, setDetails] = useState(false);
+  const [members, setMembers] = useState(false);
   const [invite, setInvite] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -42,80 +47,95 @@ export default function TripScreen() {
     handleFeatureEvent(event, { tripId: id, queryClient, notify: setNotice });
   });
 
+  const header = (
+    <>
+      <Stack.Screen options={{ headerShown: false }} />
+      <Pressable accessibilityRole="button" accessibilityLabel="WeeVo, my trips" onPress={() => router.navigate('/')}
+        style={({ pressed }) => [local.brand, pressed && { opacity: 0.8 }]}><Brand /></Pressable>
+    </>
+  );
+
   if (trip.isPending) {
-    return (
-      <Screen>
-        <Muted>Loading…</Muted>
-      </Screen>
-    );
+    return <Screen full dock>{header}<Muted>Loading…</Muted></Screen>;
   }
   if (trip.error) {
-    return (
-      <Screen>
-        <ErrorText>{errorMessage(trip.error)}</ErrorText>
-      </Screen>
-    );
+    return <Screen full dock>{header}<ErrorText>{errorMessage(trip.error)}</ErrorText>
+      <PillButton title="Try again" variant="outline" onPress={() => void trip.refetch()} style={{ alignSelf: 'flex-start' }} /></Screen>;
   }
 
   const data = trip.data;
   return (
     <Screen full dock refreshControl={<RefreshControl refreshing={trip.isRefetching} onRefresh={() => void trip.refetch()} />}>
-      <Stack.Screen options={{ headerShown: false }} />
-      <Pressable accessibilityRole="button" accessibilityLabel="WeeVo, my trips" onPress={() => router.navigate('/')}><Brand /></Pressable>
-      <View style={[local.row, { marginTop: 16 }]}>
-        <View style={{ flex: 1 }}><Heading>{data.name}</Heading><Muted>{formatDateRange(data.start_date, data.end_date)} · {membersLabel(data.member_count)}</Muted></View>
-        <Pressable style={local.invite} onPress={() => setInvite(!invite)} accessibilityRole="button"><Text style={local.tileTitle}>＋ Invite</Text></Pressable>
+      {header}
+      <View style={local.titleRow}>
+        <View style={{ flex: 1 }}>
+          <Title size="xl" subtitle={<Text style={local.subtitle}>{formatDateRange(data.start_date, data.end_date)} • {friendsLabel(data.member_count)}</Text>}>{data.name}</Title>
+        </View>
+        <PillButton title="Invite" icon={icons.invite} onPress={() => setInvite(!invite)} style={local.invite} />
       </View>
-      <View style={local.row}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Show trip members" onPress={() => setDetails(!details)} style={{ flexDirection: 'row', flex: 1 }}>
-          {data.members.slice(0, 4).map((member, index) => <Text key={member.id} style={[local.avatar, { backgroundColor: index % 2 ? colors.peach : colors.lavender }]}>{member.name.slice(0,1).toUpperCase()}</Text>)}
-        </Pressable><Badge lock>Private group</Badge>
+      <View style={local.membersRow}>
+        <Pressable accessibilityRole="button" accessibilityLabel={members ? 'Hide trip members' : 'Show trip members'}
+          accessibilityState={{ expanded: members }} onPress={() => setMembers(!members)} style={local.avatars}>
+          <AvatarStack names={data.members.map(member => member.name)} size={40} max={5} />
+        </Pressable>
+        <Pill icon={icons.lock}>Private group</Pill>
       </View>
       {notice && <Notice>{notice}</Notice>}
+      {members && <MembersCard trip={data} me={session?.user.id} />}
       {invite && <><InviteCard trip={data} /><InviteByPhoneCard trip={data} /></>}
       <DigestCard trip={data} />
-      <Tiles trip={data} />
+      <View style={local.tiles}>
+        <BudgetTile trip={data} />
+        <ExpensesCard trip={data} />
+      </View>
       <PollsCard trip={data} />
-      <Pressable accessibilityRole="button" onPress={() => router.push(`/trip/${id}/suggestions`)}><Card tone="blush"><Text style={local.tileTitle}>AI suggestions</Text></Card></Pressable>
-      <Button title={details ? 'Hide trip details' : 'Trip details & tools'} variant="secondary" onPress={() => setDetails(!details)} />
-      {details && <>
-      <Card>
-        <Text style={local.cardTitle}>{membersLabel(data.member_count)}</Text>
-        {data.members.map(member => (
-          <Text key={member.id} style={local.member}>
-            {member.name}
-            {member.role === 'owner' ? ' · organizer' : ''}
-            {member.id === session?.user.id ? ' (you)' : ''}
-          </Text>
-        ))}
-      </Card>
-      {/* One section per feature, each owned by its own folder in src/features/. */}
-
       <SuggestionsCard trip={data} />
-      <OffersCard tripId={data.id} />
+      {/* One section per feature, each owned by its own folder in src/features/. */}
+      <SectionLabel>More for this trip</SectionLabel>
       <ChatCard trip={data} />
       <FeedCard trip={data} />
       <ItineraryCard trip={data} />
-      </>}
+      <OffersCard tripId={data.id} />
     </Screen>
   );
 }
 
-function Tiles({ trip }: { trip: TripDetail }) {
+/** The lavender „Anonymous Budget" tile: how many budgets are set and the group range (never anyone's amount). */
+function BudgetTile({ trip }: { trip: TripDetail }) {
   const user = useSession().session?.user.id;
   const budget = useQuery({ queryKey: statusKey(trip.id, user), queryFn: () => readStatus(trip.id) });
-  const money = useQuery({ queryKey: expensesKey(trip.id), queryFn: () => readExpenses(trip.id) });
-  return <View style={local.row}>
-    <Pressable accessibilityRole="button" onPress={() => router.push(`/trip/${trip.id}/budget`)} style={[local.tile, {backgroundColor: colors.lavender}]}>
-      <View style={local.row}><Text style={[local.tileTitle,{flex:1}]}>Anonymous Budget</Text><Image source={require('../../../assets/weevo/lock.png')} resizeMode="contain" style={{width:18,height:23}} /></View>
-      <View><Muted>{budget.data ? `${budget.data.set_count}/${budget.data.member_count} set` : 'View budget'}</Muted>
-        {budget.data?.range && <Badge tone="card">{budget.data.range.label}</Badge>}</View>
+  const data = budget.data;
+  const setText = data ? `${data.set_count}/${data.member_count} set` : null;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={['Anonymous budget', setText, data?.range?.label].filter(Boolean).join(', ')}
+      onPress={() => router.push(`/trip/${trip.id}/budget`)} style={({ pressed }) => [local.tile, local.budgetTile, pressed && { opacity: 0.85 }]}>
+      <View style={local.tileHead}>
+        <Text style={local.tileTitle}>Anonymous Budget</Text>
+        <Icon name={icons.lock} size={24} />
+      </View>
+      <View style={{ gap: 8 }}>
+        {budget.isError ? <Text style={text.small}>{errorMessage(budget.error)}</Text> :
+          <Text style={text.body}>{setText ?? 'Loading…'}</Text>}
+        {data?.range && <Pill tone="card" style={local.rangePill}>{data.range.label}</Pill>}
+      </View>
     </Pressable>
-    <Pressable accessibilityRole="button" onPress={() => router.push(`/trip/${trip.id}/expenses`)} style={[local.tile, {backgroundColor: colors.notice, borderWidth: 1, borderColor: colors.rule}]}>
-      <View style={local.row}><Text style={local.tileTitle}>Expenses</Text><Image source={require('../../../assets/weevo/money.png')} style={{width: 22,height: 22,tintColor: colors.ink}} /></View>
-      <Muted>{money.data ? positionLabel(money.data.my_net_ron) : 'View expenses'}</Muted>
-    </Pressable>
-  </View>;
+  );
+}
+
+function MembersCard({ trip, me }: { trip: TripDetail; me?: number }) {
+  return (
+    <Card>
+      <Text style={text.cardTitle}>{membersLabel(trip.member_count)}</Text>
+      {trip.members.map((member, index) => (
+        <View key={member.id} style={local.member}>
+          <Avatar name={member.name} size={36} index={index} />
+          <Text style={[text.strong, { flexShrink: 1 }]}>{member.name}</Text>
+          {member.role === 'owner' && <Pill tone="lavender">organizer</Pill>}
+          {member.id === me && <Pill tone="peach">you</Pill>}
+        </View>
+      ))}
+    </Card>
+  );
 }
 
 function InviteCard({ trip }: { trip: TripDetail }) {
@@ -125,36 +145,41 @@ function InviteCard({ trip }: { trip: TripDetail }) {
     });
 
   return (
-    <Card>
-      <Text style={local.cardTitle}>Invite your friends</Text>
-      <Muted>Send them the link and they join with one tap. Or give them the code:</Muted>
+    <Card tone="peach">
+      <Text style={text.cardTitle}>Invite your friends</Text>
+      <Text style={text.body}>Send them the link and they join with one tap. Or give them the code:</Text>
       <Text selectable accessibilityLabel={`Code ${trip.invite_code.split('').join(' ')}`} style={local.code}>
         {trip.invite_code}
       </Text>
-      <Button title="Send invitation" onPress={() => void share()} />
+      <PillButton title="Send invitation" icon="share-social-outline" onPress={() => void share()} />
     </Card>
   );
 }
 
 const local = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  tile: { flex: 1, alignSelf: 'stretch', minHeight: 144, padding: 16, borderRadius: 24, justifyContent: 'space-between', gap: 14 },
-  tileTitle: { color: colors.ink, fontWeight: '700', fontSize: 15 },
-  avatar: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: colors.paper, marginRight: -5, textAlign: 'center', textAlignVertical: 'center', color: colors.ink, fontWeight: '700', overflow: 'hidden' },
-  invite: { backgroundColor: colors.accent, borderRadius: 22, paddingVertical: 9, paddingHorizontal: 15 },
-
-  cardTitle: { color: colors.ink, fontSize: 17, fontWeight: '700' },
-  member: { color: colors.ink, fontSize: 16 },
+  brand: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center' },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginTop: 8 },
+  subtitle: { color: colors.ink, fontSize: 14, lineHeight: 20 },
+  invite: { paddingHorizontal: 16, marginTop: 2 },
+  membersRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 },
+  avatars: { minHeight: 44, justifyContent: 'center' },
+  tiles: { flexDirection: 'row', gap: layout.gap, alignItems: 'stretch' },
+  tile: { flex: 1, minHeight: 144, padding: 16, borderRadius: layout.radius, justifyContent: 'space-between', gap: 14 },
+  budgetTile: { backgroundColor: colors.lavender },
+  tileHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
+  tileTitle: { flex: 1, color: colors.ink, fontFamily: fonts.heading, fontSize: 16, lineHeight: 21 },
+  rangePill: { paddingVertical: 6 },
+  member: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
   code: {
     color: colors.ink,
-    backgroundColor: colors.accent,
-    borderRadius: 12,
+    backgroundColor: colors.card,
+    borderRadius: 20,
     overflow: 'hidden',
     fontSize: 30,
-    fontWeight: '700',
+    fontFamily: fonts.heading,
     letterSpacing: 6,
     textAlign: 'center',
-    paddingVertical: 10,
+    paddingVertical: 12,
     marginVertical: 4,
   },
 });

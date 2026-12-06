@@ -71,10 +71,10 @@ export function ListCard({ children, onPress, style, label }: { children: ReactN
 }
 
 /** A tinted panel with an icon on the left (the lavender / peach information boxes). */
-export function InfoPanel({ icon, tone = 'lavender', children }: { icon: IconName; tone?: Tone; children: ReactNode }) {
+export function InfoPanel({ icon, tone = 'lavender', circled = false, children }: { icon: IconName; tone?: Tone; circled?: boolean; children: ReactNode }) {
   return (
     <View style={[s.panel, { backgroundColor: toneBg(tone), borderColor: tone === 'blush' ? colors.rule : toneBg(tone) }]}>
-      <Icon name={icon} size={22} color={toneFg(tone)} />
+      {circled ? <IconCircle icon={icon} size={40} /> : <Icon name={icon} size={22} color={toneFg(tone)} />}
       <View style={{ flex: 1 }}>{typeof children === 'string' ? <Text style={[s.panelText, { color: toneFg(tone) }]}>{children}</Text> : children}</View>
     </View>
   );
@@ -153,7 +153,7 @@ const s = StyleSheet.create({
   panel: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: layout.radius, borderWidth: 1, paddingHorizontal: 18, paddingVertical: 16 },
   panelText: { fontSize: 13, lineHeight: 19 },
   pillButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: layout.pill, paddingHorizontal: 18 },
-  btn_sm: { minHeight: 40 },
+  btn_sm: { minHeight: 44 },
   btn_md: { minHeight: 48 },
   btn_lg: { minHeight: 52 },
   btn_primary: { backgroundColor: colors.accent },
@@ -161,4 +161,23 @@ const s = StyleSheet.create({
   btn_soft: { backgroundColor: colors.lavender },
   btn_light: { backgroundColor: colors.card },
   pillButtonText: { color: colors.ink, fontSize: 15, fontWeight: '600' },
+});
+
+/** A home-screen section card: icon chip + Poppins title on top, then the content (chat, feed, itinerary, offers, invites). */
+export function SectionCard({ icon, title, tone = 'card', children }: { icon: IconName; title: string; tone?: Tone; children?: ReactNode }) {
+  return (
+    <View style={[sectionCard.card, { backgroundColor: toneBg(tone), borderColor: tone === 'card' || tone === 'blush' ? colors.rule : toneBg(tone) }]}>
+      <View style={sectionCard.head}>
+        <IconCircle icon={icon} size={36} tone={tone === 'card' ? 'notice' : 'card'} />
+        <Text accessibilityRole="header" style={sectionCard.title}>{title}</Text>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+const sectionCard = StyleSheet.create({
+  card: { borderWidth: 1, borderRadius: layout.radius, padding: 18, gap: 10, overflow: 'hidden' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  title: { flex: 1, color: colors.ink, fontSize: 17, lineHeight: 23, fontFamily: fonts.heading },
 });

@@ -107,8 +107,8 @@ test('whenLabel joins the day heading and the time', () => {
 });
 
 test('sourceLabel names where an item came from', () => {
-  assert.equal(sourceLabel('poll'), 'from a poll');
-  assert.equal(sourceLabel('feed'), 'from TikTok');
+  assert.equal(sourceLabel('poll'), 'from a vote');
+  assert.equal(sourceLabel('feed'), 'from the feed');
   assert.equal(sourceLabel('manual'), 'added by hand');
 });
 
