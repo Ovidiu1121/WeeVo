@@ -10,7 +10,10 @@ the links that aren't there yet.
 
 Short links already resolved by hand are read from a JSON file next to the links (`vienna_links.txt` →
 `vienna_clips.json`, or --clips): a list of {"short", "url", ...}. With it the seed works without network;
-photo slideshows (/photo/ links) can't be embedded and are skipped.
+photo slideshows (/photo/ links) can't be embedded and are skipped. An entry may also carry what the team read
+in the clip's caption: "summary" (English, shown in the app), "place_name", "category", "price_ron" (per person,
+only when the caption states it), "lat", "lng". Such clips skip the AI and the geocoder: the demo feed is the
+same on every run, with or without network and Gemini quota.
 """
 
 import argparse
@@ -24,6 +27,7 @@ from sqlalchemy.engine import make_url
 
 from .config import Settings, get_settings
 from .db import make_engine, make_sessionmaker
+from .feed_extraction import Extraction
 from .feed_service import FeedService, FeedTarget
 from .tiktok import find_tiktok_url
 
@@ -41,6 +45,40 @@ def load_resolved(path: Path | None) -> dict[str, str]:
         return {}
     entries = json.loads(path.read_text(encoding="utf-8"))
     return {entry["short"]: entry["url"] for entry in entries if entry.get("short") and entry.get("url")}
+
+
+@dataclass(frozen=True)
+class Curated:
+    """A clip's details read by the team from its TikTok caption (see the module docstring)."""
+
+    summary: str | None
+    extraction: Extraction
+    coordinates: tuple[float, float] | None
+
+
+CURATED_CONFIDENCE = 0.9  # read by a person from the caption: sure, but not a group's confirmation (1.0)
+
+
+def load_curated(path: Path | None) -> dict[str, Curated]:
+    """full link → Curated, for the entries of the clips file that carry a "summary"."""
+    if path is None or not path.is_file():
+        return {}
+    curated: dict[str, Curated] = {}
+    for entry in json.loads(path.read_text(encoding="utf-8")):
+        if not entry.get("url") or "summary" not in entry:
+            continue
+        lat, lng = entry.get("lat"), entry.get("lng")
+        curated[entry["url"]] = Curated(
+            summary=entry.get("summary"),
+            extraction=Extraction(
+                place_name=entry.get("place_name"),
+                category=entry.get("category") or "other",
+                price_estimate_ron=entry.get("price_ron"),
+                confidence=CURATED_CONFIDENCE if entry.get("place_name") else 0.0,
+            ),
+            coordinates=(lat, lng) if lat is not None and lng is not None else None,
+        )
+    return curated
 
 
 def default_clips_path(links: Path) -> Path:
@@ -64,6 +102,7 @@ async def seed(
     entries: list[tuple[str, str | None]],
     destination: str,
     resolved: dict[str, str] | None = None,
+    curated: dict[str, Curated] | None = None,
 ) -> SeedReport:
     target = FeedTarget(trip_id=None, destination=destination)
     report = SeedReport()
@@ -71,23 +110,37 @@ async def seed(
         url = find_tiktok_url(link)
         if url is not None and resolved:
             url = resolved.get(url, url)  # the full link: no network needed for its video id
+        known = (curated or {}).get(url) if url else None
+        if known is not None:
+            text = text or known.summary
         ingested = await service.ingest(target, url, text, None) if url else None
         if ingested is None:
             report.skipped.append(link)
         elif not ingested.created:
             report.already_there.append(link)
         else:
-            await service.enrich(target, ingested.item_id, text, ingested.video.author)
+            if known is not None:
+                await service.enrich(
+                    target,
+                    ingested.item_id,
+                    text,
+                    ingested.video.author,
+                    known=known.extraction,
+                    coordinates=known.coordinates,
+                )
+            else:
+                await service.enrich(target, ingested.item_id, text, ingested.video.author)
             report.added.append(link)
     return report
 
 
 async def run(path: Path, destination: str, settings: Settings, clips: Path | None = None) -> SeedReport:
-    resolved = load_resolved(clips or default_clips_path(path))
+    clips_path = clips or default_clips_path(path)
+    resolved, curated = load_resolved(clips_path), load_curated(clips_path)
     engine = make_engine(settings.database_url)
     try:
         service = FeedService(settings, make_sessionmaker(engine))
-        return await seed(service, parse_lines(path.read_text(encoding="utf-8")), destination, resolved)
+        return await seed(service, parse_lines(path.read_text(encoding="utf-8")), destination, resolved, curated)
     finally:
         await engine.dispose()
 

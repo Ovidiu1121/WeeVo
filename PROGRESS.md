@@ -1,7 +1,9 @@
 # PROGRESS: group trip app (PoliHack Cluj)
 
 Last updated: 2026-12-05 (Saturday night). Judging: Sunday 2026-12-06.
-Status (2026-12-06, later): **Built the team's three additions (brief §16): accounts with a phone number and invites by phone (`demo invite-me --phone <number>`: Andrei invites the presenters to "Trip to Wien Xmas Market"), the chat AI assistant ("do u wanna go to the X museum?" → "Start a poll" in real time; works with the AI off too), and the "Book & save" partner page (hotels, activities with reservation, Allianz-Tiriac insurance; "Fits everyone" + private "Fits your budget"). Checked: 350 backend tests, 94 app unit tests, typecheck clean, Android bundle builds. New columns: run `python -m app.manage reset` (or `demo reset-demo --yes`) once after pulling. Next: the final design, a thorough test on the phones, then the EAS build.**
+Status (2026-12-06, night): **The TikTok feed plays on a real phone (Expo Go): the player page is loaded directly, see step 1. The 38 seeded Vienna clips now carry what their TikTok captions say (read by hand, in `backend/seed/vienna_clips.json`): an English summary each, a place with a map point for 25, a price for the 6 whose caption states one. The seed uses them without AI or network, so `demo reset-demo --yes --offline` gives the same rich feed every time. Next: our own build with EAS (development profile: the design changes later need no rebuild), then the team's final design, then a full rehearsal on two phones.**
+
+Previous status (2026-12-06, later): **Built the team's three additions (brief §16): accounts with a phone number and invites by phone (`demo invite-me --phone <number>`: Andrei invites the presenters to "Trip to Wien Xmas Market"), the chat AI assistant ("do u wanna go to the X museum?" → "Start a poll" in real time; works with the AI off too), and the "Book & save" partner page (hotels, activities with reservation, Allianz-Tiriac insurance; "Fits everyone" + private "Fits your budget"). Checked: 350 backend tests, 94 app unit tests, typecheck clean, Android bundle builds. New columns: run `python -m app.manage reset` (or `demo reset-demo --yes`) once after pulling. Next: the final design, a thorough test on the phones, then the EAS build.**
 
 Previous status (2026-12-06, after `b9320ba`, third laptop): **The whole repo is English (brief rule 4 changed): every app text, push and digest line, the invite page, the demo CLI, comments, docs and tests; dates read "19–22 Dec 2026", money "1,240 lei". Unknown values are never shown (no "price unknown", no placeholder place; a placeless clip in the itinerary is titled by its caption or author). Gemini now has a fallback chain: `gemini-4-hydrogen` → `GEMINI_FALLBACK_MODELS` (default `gemini-3.5-flash`) → the rules, within the caller's time budget; a model that answers 429/403/404 is skipped for 15 min (`GEMINI_COOLDOWN_SECONDS`). `GEMINI_MODEL` now defaults to `gemini-4-hydrogen`, so the key alone switches the AI on. Checked: 298 backend tests, 85 app unit tests, typecheck clean, Android bundle builds. Next: the phone setup and a rehearsal on the phones (`DEMO.md`), then the EAS build, then P2 only if time is left.**
 
@@ -97,8 +99,8 @@ Each step is one vertical slice (backend + app + tests), tried on a phone before
 
 **Step 1. Make the app start; test the feed on a real phone** (brief §10: "test this first")
 - [x] Missing packages, app entry, sample clips.
-- [ ] Try it in Expo Go over USB: swipe, autoplay, play/pause, error screen. *(waits for the phone setup)*
-- [ ] Decide: keep the player-per-page feed, or the §14 fallback (card in the feed, player opens on tap).
+- [x] Tried in Expo Go over USB (2026-12-06, Samsung, Android): swipe, autoplay, play/pause work. The documented setup (player/v1 in an iframe of our own page) failed on every clip with SERVER_ERROR 2001 (its cookies count as third-party in the Android WebView); loading the player page itself works, so `src/PrototypeFeed.tsx` loads it directly first (the iframe stays as the fallback) and answers TikTok's cookie banner with "Decline optional cookies".
+- [x] Decided: keep the player-per-page feed (it works on the phone).
 
 **Step 2. P0: trip + invitation, with guest sessions**
 - [x] Brief first: hosting decided, guest sessions, §9 additions.

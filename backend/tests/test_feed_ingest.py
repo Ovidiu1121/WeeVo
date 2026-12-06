@@ -86,3 +86,13 @@ def test_the_vienna_seed_loads_every_video_from_the_resolved_clips_without_netwo
     assert all(item["trip_id"] is None and item["added_by_name"] is None for item in collective)
     assert all(item["author"] and item["url"].startswith("https://www.tiktok.com/@") for item in collective)
     assert client.get(f"/trips/{trip['id']}/feed", headers=ana).json() == []
+
+    # What the team read in the captions arrives without network or AI: places with a map point, prices only
+    # where a caption states one, and an English summary for every clip.
+    placed = [item for item in collective if item["place_name"]]
+    assert len(placed) == 25
+    assert all(item["lat"] is not None and item["confidence"] == 0.9 for item in placed)
+    assert sum(1 for item in collective if item["price_estimate"] is not None) == 6
+    assert all(item["caption"] for item in collective)
+    skating = [item for item in collective if item["place_name"] == "Wiener Eistraum ice rink, Rathausplatz"]
+    assert skating and {item["category"] for item in skating} == {"activity"}

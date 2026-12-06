@@ -28,29 +28,69 @@ export type PagerClip = {
   subtitle?: string | null;
 };
 
-function playerDocument(videoId: string) {
-  const src = 'https://www.tiktok.com/player/v1/' + encodeURIComponent(videoId)
+function playerUrl(videoId: string) {
+  return 'https://www.tiktok.com/player/v1/' + encodeURIComponent(videoId)
     + '?autoplay=1&force_muted=1&muted=1&controls=0&loop=1&description=1&music_info=0&rel=0';
+}
+
+/** Turns the player's postMessage events into 'ready' / 'playing' / 'paused' / 'error' for React Native.
+ * `fromFrame`: the player runs in an iframe of our host page (only its messages count); otherwise the
+ * player page itself is loaded and posts to its own window. */
+function relayScript(fromFrame: boolean) {
+  return `(function () {
+    window.addEventListener('message', function (event) {
+      if (event.origin !== 'https://www.tiktok.com') return;
+      ${fromFrame ? "var frame = document.querySelector('iframe'); if (!frame || event.source !== frame.contentWindow) return;" : ''}
+      var data = event.data;
+      if (!data || data['x-tiktok-player'] !== true) return;
+      if (${__DEV__ ? 'true' : 'false'} && data.type !== 'onCurrentTime') {
+        window.ReactNativeWebView.postMessage('debug:' + JSON.stringify(data).slice(0, 300));
+      }
+      var message;
+      if (data.type === 'onPlayerReady') message = 'ready';
+      if (data.type === 'onStateChange' && data.value === 1) message = 'playing';
+      if (data.type === 'onStateChange' && data.value === 2) message = 'paused';
+      if (data.type === 'onPlayerError') message = data.value && data.value.errorCode === 3002 ? 'paused' : 'error';
+      if (data.type === 'onError') message = 'error';
+      if (message) window.ReactNativeWebView.postMessage(message);
+    });
+  })(); true;`;
+}
+
+/** The player page shows TikTok's cookie banner over the clip, and the clip can't be tapped (the feed owns the
+ * touches). Answers it with "Decline optional cookies", the privacy-friendly choice; TikTok remembers it. */
+const DECLINE_COOKIE_BANNER = `(function () {
+  var tries = 0;
+  function roots(root, out) {
+    out.push(root);
+    var all = root.querySelectorAll('*');
+    for (var i = 0; i < all.length; i++) if (all[i].shadowRoot) roots(all[i].shadowRoot, out);
+    return out;
+  }
+  var timer = setInterval(function () {
+    if (++tries > 40) return clearInterval(timer);
+    if (!document.body) return;
+    var found = roots(document, []);
+    for (var r = 0; r < found.length; r++) {
+      var buttons = found[r].querySelectorAll('button');
+      for (var b = 0; b < buttons.length; b++) {
+        if (/decline/i.test(buttons[b].textContent || '')) {
+          buttons[b].click();
+          clearInterval(timer);
+          return;
+        }
+      }
+    }
+  }, 250);
+})(); true;`;
+
+function playerDocument(videoId: string) {
   return `<!doctype html>
     <html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1">
     <style>html,body,iframe{width:100%;height:100%;margin:0;border:0;background:${colors.screen};overflow:hidden}</style>
     </head><body>
-    <script>
-      window.addEventListener('message', function (event) {
-        var frame = document.querySelector('iframe');
-        if (!frame || event.origin !== 'https://www.tiktok.com' || event.source !== frame.contentWindow) return;
-        var data = event.data;
-        if (!data || data['x-tiktok-player'] !== true) return;
-        var message;
-        if (data.type === 'onPlayerReady') message = 'ready';
-        if (data.type === 'onStateChange' && data.value === 1) message = 'playing';
-        if (data.type === 'onStateChange' && data.value === 2) message = 'paused';
-        if (data.type === 'onPlayerError') message = data.value && data.value.errorCode === 3002 ? 'paused' : 'error';
-        if (data.type === 'onError') message = 'error';
-        if (message) window.ReactNativeWebView.postMessage(message);
-      });
-    </script>
-    <iframe src="${src}" title="TikTok clip" allow="autoplay; encrypted-media"></iframe></body></html>`;
+    <script>${relayScript(true)}</script>
+    <iframe src="${playerUrl(videoId)}" title="TikTok clip" allow="autoplay; encrypted-media"></iframe></body></html>`;
 }
 
 export async function openOnTikTok(url: string) {
@@ -61,25 +101,50 @@ export async function openOnTikTok(url: string) {
   }
 }
 
+/** How the TikTok Embed Player is loaded. 'direct': the player page itself, as the WebView's page (tried
+ * first: on the team's Android phone the framed player fails at once with SERVER_ERROR 2001, checked
+ * 2026-12-06). 'frame': in an iframe of our own host page, the documented way, as the fallback. */
+type PlayerMode = 'frame' | 'direct';
+
 function Player({ clip }: { clip: PagerClip }) {
   // `WebView` alone means `WebView<undefined>`, whose props type collapses to `never`.
   const player = useRef<WebView<object>>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'playing' | 'paused' | 'error'>('loading');
-  // Give the local host document a secure origin for the cross-origin player.
-  const source = useMemo(() => ({ html: playerDocument(clip.videoId), baseUrl: 'https://localhost/' }), [clip.videoId]);
+  const [mode, setMode] = useState<PlayerMode>('direct');
+  const source = useMemo(
+    () =>
+      mode === 'frame'
+        ? // A secure origin for the local host document, so the cross-origin player accepts it.
+          { html: playerDocument(clip.videoId), baseUrl: 'https://localhost/' }
+        : { uri: playerUrl(clip.videoId) },
+    [clip.videoId, mode]
+  );
+  const log = (text: string) => {
+    if (__DEV__) console.log(`[player ${clip.videoId} ${mode}] ${text}`);
+  };
+
+  function fail(reason: string) {
+    log(reason);
+    if (mode === 'direct') {
+      setMode('frame'); // one more try the documented way
+      setStatus('loading');
+    } else {
+      setStatus('error');
+    }
+  }
 
   useEffect(() => {
     if (status !== 'loading') return;
-    const timer = setTimeout(() => setStatus('error'), 15000);
+    const timer = setTimeout(() => fail('no "ready" from TikTok after 15 s'), 15000);
     return () => clearTimeout(timer);
-  }, [status]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `fail` only reads `mode`, which is a dependency
+  }, [status, mode, clip.videoId]);
 
   function togglePlayback() {
     const command = status === 'playing' ? 'pause' : 'play';
+    const target = mode === 'frame' ? "document.querySelector('iframe').contentWindow" : 'window';
     player.current?.injectJavaScript(
-      `document.querySelector('iframe').contentWindow.postMessage(
-        {'x-tiktok-player': true, type: '${command}'}, 'https://www.tiktok.com');
-        true;`
+      `${target}.postMessage({'x-tiktok-player': true, type: '${command}'}, 'https://www.tiktok.com'); true;`
     );
   }
 
@@ -89,7 +154,14 @@ function Player({ clip }: { clip: PagerClip }) {
         <Text style={styles.errorTitle}>This clip can't be played here.</Text>
         <Text style={styles.errorHint}>It may have been deleted. The place found stays in the feed.</Text>
         <View style={styles.errorActions}>
-          <Pressable accessibilityRole="button" style={styles.retry} onPress={() => setStatus('loading')}>
+          <Pressable
+            accessibilityRole="button"
+            style={styles.retry}
+            onPress={() => {
+              setMode('direct');
+              setStatus('loading');
+            }}
+          >
             <Text style={styles.retryText}>Try again</Text>
           </Pressable>
           <Pressable accessibilityRole="link" style={styles.retryOutline} onPress={() => void openOnTikTok(clip.url)}>
@@ -102,9 +174,10 @@ function Player({ clip }: { clip: PagerClip }) {
 
   return (
     <View style={styles.fill}>
-      {/* Native touch handling leaves vertical drags with the feed even over the iframe. */}
+      {/* Native touch handling leaves vertical drags with the feed even over the player. */}
       <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
         <WebView
+          key={mode}
           ref={player}
           source={source}
           style={styles.player}
@@ -113,17 +186,28 @@ function Player({ clip }: { clip: PagerClip }) {
           javaScriptCanOpenWindowsAutomatically={false}
           mediaPlaybackRequiresUserAction={false}
           allowsInlineMediaPlayback
-          onShouldStartLoadWithRequest={({ url }) =>
-            url === 'about:blank' || url === 'https://localhost/' || url.startsWith('https://www.tiktok.com/player/v1/')
-          }
-          onError={() => setStatus('error')}
-          onHttpError={() => setStatus('error')}
-          onRenderProcessGone={() => setStatus('error')}
+          thirdPartyCookiesEnabled
+          sharedCookiesEnabled
+          injectedJavaScriptBeforeContentLoaded={mode === 'direct' ? relayScript(false) : undefined}
+          injectedJavaScript={mode === 'direct' ? DECLINE_COOKIE_BANNER : undefined}
+          onShouldStartLoadWithRequest={({ url }) => {
+            const allowed =
+              url === 'about:blank' || url === 'https://localhost/' || url.startsWith('https://www.tiktok.com/player/v1/');
+            if (!allowed) log(`blocked navigation: ${url}`);
+            return allowed;
+          }}
+          onError={({ nativeEvent }) => fail(`onError ${nativeEvent.description}`)}
+          onHttpError={({ nativeEvent }) => fail(`onHttpError ${nativeEvent.statusCode} ${nativeEvent.url}`)}
+          onRenderProcessGone={() => fail('render process gone')}
           onMessage={({ nativeEvent: { data } }) => {
+            if (data.startsWith('debug:')) return log(data);
+            log(`message: ${data}`);
             if (data === 'ready') {
               setStatus(previous => (previous === 'loading' ? 'ready' : previous));
-            } else if (data === 'playing' || data === 'paused' || data === 'error') {
+            } else if (data === 'playing' || data === 'paused') {
               setStatus(data);
+            } else if (data === 'error') {
+              fail('the player reported an error');
             }
           }}
         />

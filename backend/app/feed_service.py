@@ -183,9 +183,10 @@ class FeedService:
         *,
         only_if_better: bool = False,
         known: ai.Extraction | None = None,
+        coordinates: tuple[float, float] | None = None,
     ) -> bool:
-        """AI extraction + geocoding (or `known`, an extraction already at hand). Returns whether the item changed.
-        Never overwrites a member's confirmation."""
+        """AI extraction + geocoding (or `known`, an extraction already at hand, and `coordinates` already looked
+        up: then no network is needed). Returns whether the item changed. Never overwrites a member's confirmation."""
         extraction = known or await ai.extract(
             text=caption or "",
             author=author,
@@ -196,7 +197,7 @@ class FeedService:
         )
         if extraction.place_name is None:
             extraction = await self.known_elsewhere(item_id) or extraction
-        coordinates = await self.geocoder.geocode(
+        coordinates = coordinates or await self.geocoder.geocode(
             extraction.place_name,
             city=extraction.city or target.destination,
             destination_key=target.destination_key,
